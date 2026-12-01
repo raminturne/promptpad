@@ -87,5 +87,24 @@ contextBridge.exposeInMainWorld('api', {
   onQcMessage: (cb) => ipcRenderer.on('qc-message', (_e, payload) => cb(payload)),
   notify: (payload) => ipcRenderer.invoke('notify', payload),
   stopFlash: () => ipcRenderer.send('stop-flash'),
-  onNotificationClick: (cb) => ipcRenderer.on('notification-click', (_e, kind) => cb(kind))
+  onNotificationClick: (cb) => ipcRenderer.on('notification-click', (_e, kind) => cb(kind)),
+
+  // ---- Google account & sync ----
+  googleStatus: () => ipcRenderer.invoke('google-status'),
+  googleSignIn: () => ipcRenderer.invoke('google-signin'),
+  googleCancel: () => ipcRenderer.invoke('google-cancel'),
+  googleSignOut: () => ipcRenderer.invoke('google-signout'),
+  syncNow: () => ipcRenderer.invoke('sync-now'),
+  syncPoke: () => ipcRenderer.invoke('sync-poke'),
+  syncDeleteCloud: () => ipcRenderer.invoke('sync-delete-cloud'),
+  syncResolveHold: (choice) => ipcRenderer.invoke('sync-resolve-hold', choice),
+  syncReady: () => ipcRenderer.invoke('sync-ready'),
+  onGoogleStatus: (cb) => ipcRenderer.on('google-status', (_e, s) => cb(s)),
+  onSyncEvent: (cb) => ipcRenderer.on('sync-event', (_e, p) => cb(p)),
+  // main -> renderer: remote changes to apply to the open workspace; the renderer
+  // answers with syncPatchResult({ applied, skipped })
+  onSyncPatch: (cb) => ipcRenderer.on('sync-patch', (_e, p) => cb(p)),
+  syncPatchResult: (id, res) => ipcRenderer.invoke('sync-patch-result', id, res),
+  onSyncReload: (cb) => ipcRenderer.on('sync-reload', (_e, p) => cb(p)),
+  syncReloadDone: (id) => ipcRenderer.invoke('sync-reload-done', id)
 });

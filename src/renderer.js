@@ -70,7 +70,7 @@ const THEMES = window.PP_THEMES;
 const FONTS = window.PP_FONTS;
 
 const DEFAULT_SETTINGS = {
-  theme: 'next',
+  theme: 'forest',
   font: 'cascadia',
   fontSize: 13.5,
   tabPosition: 'left',
@@ -102,6 +102,8 @@ const DEFAULT_SETTINGS = {
   templatesEnabled: true,       // show the templates button in the rail
   discoverEnabled: true,        // show the Discover tab in the rail (only when configured)
   discoverHintDismissed: false, // one-time "you can hide this in Settings" note
+  syncEnabled: true,            // Google sync runs by itself (only matters once signed in)
+  syncMedia: true,              // images and attachments travel with the notes
   promptLabEnabled: true,       // show the Prompt Lab (local library) button in the rail
   promptLabHintDismissed: false, // one-time "this is your private space" note
   collabEnabled: true,          // shared notes — invite another user into one of your tabs
@@ -326,7 +328,6 @@ const historyEmptyEl = document.getElementById('historyEmpty');
 const checkUpdateBtn = document.getElementById('checkUpdateBtn');
 const checkUpdateLabel = document.getElementById('checkUpdateLabel');
 const toggleAutoUpdateEl = document.getElementById('toggleAutoUpdate');
-const themeSwitchBtn = document.getElementById('themeSwitchBtn');
 const updateBannerEl = document.getElementById('updateBanner');
 const updateBannerTextEl = document.getElementById('updateBannerText');
 const updateBannerLinkEl = document.getElementById('updateBannerLink');
@@ -10259,28 +10260,7 @@ function applyTheme(name) {
   }
   // The native window can't take the rgba backgrounds the effect themes use.
   window.api.setBgColor(t.winBg || t.bg);
-  syncThemeSwitch(t);
 }
-
-// A theme may name its opposite number (Next <-> Next Light); when it does,
-// the title bar gets a day/night switch, and when it does not, there is
-// nothing to switch to and the button is not there at all.
-function syncThemeSwitch(t) {
-  if (!themeSwitchBtn) return;
-  const pair = t && t.pair && THEMES[t.pair] ? t.pair : null;
-  themeSwitchBtn.classList.toggle('hidden', !pair);
-  if (!pair) return;
-  const toLight = (THEMES[pair].type === 'light');
-  themeSwitchBtn.title = toLight
-    ? tr('theme.toLight', 'Switch to the light theme')
-    : tr('theme.toDark', 'Switch to the dark theme');
-  themeSwitchBtn.classList.toggle('is-light', !toLight);
-}
-
-if (themeSwitchBtn) themeSwitchBtn.addEventListener('click', () => {
-  const t = THEMES[settings.theme];
-  if (t && t.pair && THEMES[t.pair]) chooseTheme(t.pair);
-});
 
 function applyFont(id) {
   // A theme may ship a typeface — Nostalgia does, where a smooth font over
@@ -10357,9 +10337,6 @@ function applySettings() {
   applyNewBadges();
   applyHandySettingsVisibility();
   applyLanguage();
-  // After the language pass: it restores every title it has memorised, which
-  // would otherwise undo the one this button rewrites per state.
-  syncThemeSwitch(THEMES[settings.theme]);
 }
 
 // ---------- Language / RTL ----------
@@ -10974,7 +10951,6 @@ function markPeekingCard() {
 function chooseTheme(key) {
   const prev = THEMES[settings.theme];
   settings.theme = key;
-  settings.themeChosen = true;
   rememberTheme(key);
   markThemeSeen(key);
   applySettings();
@@ -13169,36 +13145,28 @@ const CURRENT_VERSION = document.getElementById('aboutVersion').textContent.repl
 const WHATS_NEW =
   'What\'s new in v' + CURRENT_VERSION + ' ✨\n' +
   '\n' +
-  'PromptPad has a face of its own.\n' +
+  'Your notes, on every device you use.\n' +
   '\n' +
-  '── A NEW LOOK ─────────────────────────\n' +
+  '── SIGN IN WITH GOOGLE ─────────────────\n' +
   '\n' +
-  '• Quieter colours, a sans typeface, flat controls and hairline rules, in a\n' +
-  '   light and a dark pair called Next and Next Light.\n' +
-  '• Nothing moved. Every button is where it was and does what it did — this\n' +
-  '   is a theme, not a rebuild.\n' +
-  '• Want the old look back? Settings, Theme, Forest. One click, and all 76\n' +
-  '   other themes are still there beside it. Anyone who had already picked a\n' +
-  '   theme keeps it.\n' +
-  '• A day/night switch sits in the title bar while you are on Next: one\n' +
-  '   click between the light and the dark pair.\n' +
-  '• New app icon, from the new mark, on the taskbar, in the tray and on the\n' +
-  '   installer. If a pinned shortcut still shows the old one, unpin it and\n' +
-  '   pin it again — Windows keeps its own copy.\n' +
+  '• Settings → Account → Sign in with Google. Notes, groups, templates,\n' +
+  '   blocks, Fast Save and the Prompt Lab then stay in step between your\n' +
+  '   devices, images and attachments included.\n' +
+  '• It all lives in a private, hidden folder in your own Google Drive that\n' +
+  '   only PromptPad can open. PromptPad has no server holding your notes, and\n' +
+  '   nobody needs an account anywhere else to sync.\n' +
+  '• Sync never blocks you. The app works fully offline and catches up when it\n' +
+  '   can. A note you are typing in is never overwritten: if two devices edit\n' +
+  '   the same note, the newer text stays and the other is kept as a copy.\n' +
+  '• Locked notes, passwords, tokens, AI keys and settings stay on each\n' +
+  '   device. They are not sent anywhere.\n' +
+  '• Sign out any time, or delete the cloud copy from the same page.\n' +
   '\n' +
-  '── FIXED ──────────────────────────────\n' +
+  '── CHANGED ────────────────────────────\n' +
   '\n' +
-  '• A list marker no longer eats the space after it. On a Persian line\n' +
-  '   the marker sits in a left-to-right island so that "1." does not come\n' +
-  '   out as ".1"; the space was inside that island, which pushed it to the\n' +
-  '   far edge and glued the bullet to the first word.\n' +
-  '• The placeholder text in an empty note is drawn where the caret\n' +
-  '   actually is, whatever padding the theme asks for.\n' +
-  '• The window pins its zoom level. Chromium remembers a zoom per origin\n' +
-  '   between runs, so one stray Ctrl+= used to come back as a permanently\n' +
-  '   scaled interface. The font zoom over the editor is unaffected.\n' +
-  '• A button whose tooltip changes with its state no longer has the old one\n' +
-  '   put back by the translation pass.\n' +
+  '• The Next and Next Light themes are gone. Anyone who was on Next is now\n' +
+  '   on Mono, and anyone on Next Light is on Paper; Settings → Theme has all\n' +
+  '   the others.\n' +
   '\n' +
   'You can close this tab — it will not come back until the next update.\n' +
   '\n' +
@@ -13206,35 +13174,28 @@ const WHATS_NEW =
   '\n' +
   'تازه‌های نسخه‌ی ' + CURRENT_VERSION + ' ✨\n' +
   '\n' +
-  'پرامپت‌پد حالا ظاهر خودش را دارد.\n' +
+  'یادداشت‌هایت، روی هر دستگاهی که داری.\n' +
   '\n' +
-  '── ظاهر تازه ──────────────────────\n' +
+  '── ورود با گوگل ──────────────────\n' +
   '\n' +
-  '• رنگ‌های آرام‌تر، فونت سنس‌سریف، دکمه‌های تخت و خط‌های مویی — در دو حالت\n' +
-  '   تیره و روشن، به اسم Next و Next Light.\n' +
-  '• هیچ چیزی جابه‌جا نشده. هر دکمه همان‌جاست و همان کار را می‌کند؛ این یک\n' +
-  '   تم است، نه بازنویسی.\n' +
-  '• ظاهر قبلی را می‌خواهی؟ Settings ← Theme ← Forest. یک کلیک، و ۷۶ تم دیگر\n' +
-  '   هم سر جایشان هستند. هر کسی که قبلاً خودش تمی انتخاب کرده بود، همان را\n' +
-  '   نگه می‌دارد.\n' +
-  '• تا وقتی روی Next هستی، یک کلید روز/شب در نوار عنوان می‌نشیند: با یک\n' +
-  '   کلیک بین حالت روشن و تیره.\n' +
-  '• آیکون تازه‌ی برنامه، از روی نشانه‌ی جدید: روی taskbar، توی tray و روی\n' +
-  '   فایل نصب. اگر میان‌بر پین‌شده هنوز آیکون قدیمی را نشان می‌دهد، آنپینش\n' +
-  '   کن و دوباره پین کن.\n' +
+  '• Settings ← Account ← Sign in with Google. بعد از آن یادداشت‌ها، گروه‌ها،\n' +
+  '   قالب‌ها، بلوک‌ها، ذخیره سریع و آزمایشگاه پرامپت بین دستگاه‌هایت هماهنگ\n' +
+  '   می‌مانند، همراه با تصویرها و پیوست‌ها.\n' +
+  '• همه‌چیز در یک پوشه‌ی خصوصی و پنهان در گوگل‌درایوِ خودت می‌ماند که فقط\n' +
+  '   پرامپت‌پد می‌تواند بازش کند. پرامپت‌پد سروری ندارد که یادداشت‌هایت را نگه\n' +
+  '   دارد و برای همگام‌سازی هم لازم نیست جای دیگری حساب بسازی.\n' +
+  '• همگام‌سازی هیچ‌وقت جلوی کارت را نمی‌گیرد. برنامه بدون اینترنت کامل کار\n' +
+  '   می‌کند و هر وقت شد عقب‌افتاده‌ها را می‌رساند. نوشته‌ای که داری تایپش می‌کنی\n' +
+  '   هرگز رونویسی نمی‌شود: اگر دو دستگاه یک یادداشت را ویرایش کنند، متن تازه‌تر\n' +
+  '   می‌ماند و آن یکی به‌صورت یک نسخه‌ی جدا نگه داشته می‌شود.\n' +
+  '• یادداشت‌های قفل‌شده، گذرواژه‌ها، توکن‌ها، کلیدهای هوش مصنوعی و تنظیمات روی\n' +
+  '   هر دستگاه می‌مانند و به هیچ‌جا فرستاده نمی‌شوند.\n' +
+  '• هر وقت خواستی خارج شو، یا نسخه‌ی ابری را از همان صفحه پاک کن.\n' +
   '\n' +
-  '── رفع اشکال ────────────────────\n' +
+  '── تغییر ────────────────────────\n' +
   '\n' +
-  '• نشانه‌ی لیست دیگر فاصله‌ی بعد از خودش را نمی‌خورد. روی خط فارسی این\n' +
-  '   نشانه داخل یک جزیره‌ی چپ‌به‌راست می‌نشیند تا «۱.» وارونه نشود؛ فاصله هم\n' +
-  '   داخل همان جزیره بود و می‌رفت لبه‌ی خط، پس خط تیره به کلمه می‌چسبید.\n' +
-  '• متن راهنمای یادداشت خالی همان‌جایی کشیده می‌شود که مکان‌نما هست،\n' +
-  '   هر فاصله‌ای که تم خواسته باشد.\n' +
-  '• زوم پنجره قفل شد. کروم سطح زوم را برای هر origin بین اجراها نگه می‌دارد،\n' +
-  '   و یک Ctrl+= اتفاقی باعث می‌شد رابط برای همیشه بزرگ بماند. زوم فونت روی\n' +
-  '   ویرایشگر دست‌نخورده است.\n' +
-  '• عنوان دکمه‌ای که با حالتش عوض می‌شود، دیگر توسط پاس ترجمه به حالت قبل\n' +
-  '   برنمی‌گردد.\n' +
+  '• تم‌های Next و Next Light حذف شدند. هر کس روی Next بود حالا روی Mono است\n' +
+  '   و هر کس روی Next Light بود روی Paper؛ بقیه‌ی تم‌ها در Settings ← Theme هستند.\n' +
   '\n' +
   'این تب را می‌توانی ببندی — تا آپدیت بعدی دیگر برنمی‌گردد.';
 
@@ -16924,17 +16885,7 @@ async function bootstrap() {
   // theme they chose, including if they chose Forest.
   const firstRun = !savedSettings || !Object.keys(savedSettings).length;
   settings = { ...DEFAULT_SETTINGS, ...(savedSettings || {}) };
-  if (firstRun) settings.theme = 'next';
-  // 4.3 makes Next the app's face. Someone who has picked a theme — ever —
-  // keeps it; this only moves the people still sitting on a default they were
-  // handed, and it happens once. The what's-new card says where the old look
-  // went, and Settings -> Theme is one click either way.
-  if (!firstRun && !settings.themeChosen) {
-    if (settings.theme === 'forest' || settings.theme === 'mono') {
-      if (!(settings.recentThemes || []).length) settings.theme = 'next';
-    }
-    settings.themeChosen = true;
-  }
+  if (firstRun) settings.theme = 'mono';
   // Themes that have been withdrawn. Anyone sitting on one of these keys would
   // otherwise silently fall back to the default on their next launch.
   const GONE = {
@@ -16946,7 +16897,11 @@ async function bootstrap() {
     // Withdrawn in 4.0 as well.
     drivein: 'lasttrain',
     cornershop: 'snowstreet',
-    kite: 'sundial'
+    kite: 'sundial',
+    // Withdrawn after 4.3. Next was a near-monochrome dark theme and Next Light its
+    // pale twin, so the nearest neighbours take over.
+    next: 'mono',
+    nextlight: 'paper'
   };
   if (GONE[settings.theme]) settings.theme = GONE[settings.theme];
   ['favThemes', 'recentThemes', 'seenThemes'].forEach((k) => {
@@ -17006,6 +16961,8 @@ async function bootstrap() {
   maybeShowDonatePrompt(hadSaved);
   applyActiveView();
   renderProfileChip();
+  // Google account & sync (src/account.js). Last, so it only ever sees a booted app.
+  if (window.ppAccountInit) window.ppAccountInit(hadSaved);
 
   const onTop = await window.api.getAlwaysOnTop();
   pinBtn.classList.toggle('active', onTop);

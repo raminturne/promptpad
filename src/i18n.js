@@ -23,8 +23,6 @@
     'Prompt Lab': 'آزمایشگاه پرامپت',
     'Settings': 'تنظیمات',
     'settings': 'تنظیمات',
-    'Switch to the light theme': 'رفتن به تم روشن',
-    'Switch to the dark theme': 'رفتن به تم تیره',
     // ---- What's new popup / panel search ----
     "what's new": 'تازه‌ها',
     "What's new": 'تازه‌ها',
@@ -587,7 +585,50 @@
     'Scan for orphans': 'اسکن فایل‌های بی‌صاحب',
     'Scanning…': 'در حال اسکن…',
     'No orphan files — storage is clean. ✓': 'فایل بی‌صاحبی نیست — فضا تمیز است. ✓',
-    'Storage files with no matching post (e.g. from a failed delete).': 'فایل‌هایی که پست متناظر ندارند (مثلاً از یک حذف ناموفق).'
+    'Storage files with no matching post (e.g. from a failed delete).': 'فایل‌هایی که پست متناظر ندارند (مثلاً از یک حذف ناموفق).',
+
+    // ---- Account: Google sign-in and sync ----
+    'Account': 'حساب',
+    'Google account': 'حساب گوگل',
+    'Sign in with Google': 'ورود با گوگل',
+    'Sign out': 'خروج',
+    'Sign in again': 'ورود دوباره',
+    'Sync now': 'همگام‌سازی همین حالا',
+    'What to sync': 'چه چیزی همگام شود',
+    'Sync automatically': 'همگام‌سازی خودکار',
+    'Shortly after you stop typing, and every few minutes': 'کمی بعد از اینکه تایپ را کنار گذاشتی، و هر چند دقیقه',
+    'Images & attachments': 'تصاویر و پیوست‌ها',
+    'Files over 25 MB stay on the device they were added on': 'فایل‌های بالای ۲۵ مگابایت روی همان دستگاهی که اضافه شده‌اند می‌مانند',
+    'Cloud copy': 'نسخه‌ی ابری',
+    'Delete the cloud copy…': 'حذف نسخه‌ی ابری…',
+    'Delete the cloud copy': 'حذف نسخه‌ی ابری',
+    'Removes everything PromptPad keeps in your Google Drive. The notes on your devices are not touched; the next sync uploads them again.': 'هر چیزی را که پرامپت‌پد در گوگل‌درایوت نگه داشته پاک می‌کند. یادداشت‌های روی دستگاه‌هایت دست نمی‌خورند و همگام‌سازی بعدی دوباره بارگذاری‌شان می‌کند.',
+    'Finish signing in in your browser…': 'ورود را در مرورگرت تمام کن…',
+    "Google sign-in isn't switched on in this build.": 'ورود با گوگل در این نسخه روشن نیست.',
+    'Sign in with Google to keep your notes in step across your devices. They are stored in a private, hidden folder in your own Google Drive that only PromptPad can open. PromptPad has no server of its own that holds your notes.': 'با گوگل وارد شو تا یادداشت‌هایت بین دستگاه‌هایت هماهنگ بمانند. آن‌ها در یک پوشه‌ی خصوصی و پنهان در گوگل‌درایوِ خودت نگهداری می‌شوند که فقط پرامپت‌پد می‌تواند بازش کند. پرامپت‌پد سرور خودش ندارد که یادداشت‌هایت را نگه دارد.',
+    'Notes, groups, templates, blocks, Fast Save and your Prompt Lab sync, along with their images and files. Locked notes, passwords, tokens, AI keys and settings stay on each device.': 'یادداشت‌ها، گروه‌ها، قالب‌ها، بلوک‌ها، ذخیره سریع و آزمایشگاه پرامپت همراه با تصویر و فایل‌هایشان همگام می‌شوند. یادداشت‌های قفل‌شده، گذرواژه‌ها، توکن‌ها، کلیدهای هوش مصنوعی و تنظیمات روی هر دستگاه می‌مانند.',
+    'Signed in with Google': 'با گوگل وارد شدی',
+    'Cloud copy deleted': 'نسخه‌ی ابری حذف شد',
+    "Couldn't delete the cloud copy": 'نسخه‌ی ابری حذف نشد',
+    'Two versions of a note were edited at once — both are kept': 'دو نسخه از یک یادداشت هم‌زمان ویرایش شدند — هر دو نگه داشته شد',
+    'just now': 'همین الان',
+    'Synced': 'همگام شد',
+    'Syncing…': 'در حال همگام‌سازی…',
+    'Sync is paused': 'همگام‌سازی متوقف است',
+    'Sync problem': 'مشکل در همگام‌سازی',
+    'Getting ready to sync…': 'در حال آماده شدن برای همگام‌سازی…',
+    "Can't reach Google right now — will keep trying": 'الان به گوگل دسترسی نیست — دوباره تلاش می‌کند',
+    'Google signed this device out. Sign in again to keep syncing.': 'گوگل این دستگاه را خارج کرد. برای ادامه‌ی همگام‌سازی دوباره وارد شو.',
+    'PromptPad needs permission to keep its data in your Google Drive. Try again and leave that box ticked.': 'پرامپت‌پد برای همگام‌سازی باید اجازه داشته باشد داده‌اش را در گوگل‌درایوت نگه دارد. دوباره امتحان کن و آن گزینه را تیک‌دار بگذار.',
+    "Couldn't reach Google. Check your connection (or VPN) and try again.": 'به گوگل نرسید. اتصال اینترنتت (یا VPN) را بررسی کن و دوباره امتحان کن.',
+    'Sign-in took too long. Try again.': 'ورود زیادی طول کشید. دوباره امتحان کن.',
+    'Sign-in did not finish.': 'ورود کامل نشد.',
+    'Sign out of Google on this device? Your notes stay here and in your Drive; they just stop syncing.': 'از گوگل در این دستگاه خارج شوی؟ یادداشت‌هایت همین‌جا و در درایوت می‌مانند؛ فقط همگام‌سازی متوقف می‌شود.',
+    'Delete everything PromptPad stored in your Google Drive? Notes on your devices are not touched, and the next sync uploads them again.': 'هر چه پرامپت‌پد در گوگل‌درایوت ذخیره کرده پاک شود؟ یادداشت‌های روی دستگاه‌هایت دست نمی‌خورند و همگام‌سازی بعدی دوباره بارگذاری‌شان می‌کند.',
+    'Bring them back': 'برشان گردان',
+    'I deleted them': 'خودم پاکشان کردم',
+    'Delete them everywhere': 'همه‌جا پاکشان کن',
+    'New: sign in with Google to keep your notes in sync across your devices.': 'تازه: با گوگل وارد شو تا یادداشت‌هایت بین دستگاه‌هایت هماهنگ بمانند.'
   };
 
   const TABLES = { en: {}, fa: FA };
@@ -618,7 +659,9 @@
     if (!table) return null;
     const key = s.trim();
     if (!key) return null;
-    const hit = table[key];
+    // A paragraph that is wrapped across several lines in index.html still has to
+    // find its entry, which is written on one line.
+    const hit = table[key] || table[key.replace(/\s+/g, ' ')];
     if (!hit) return null;
     // preserve the surrounding whitespace of the original text node
     return s.replace(key, hit);

@@ -14,6 +14,8 @@ const os = require('os');
 // --hd makes a big, sharp copy for posting somewhere, at twice the scale and
 // without the two stills; the app's own picture stays small on purpose.
 const HD = process.argv.includes('--hd');
+// --sync-only takes just the Account picture, the one the current popup uses.
+const SYNC_ONLY = process.argv.includes('--sync-only');
 const OUT = HD
   ? (process.env.HD_OUT || path.join(__dirname))
   : path.join(__dirname, '..', 'src', 'guide-images');
@@ -23,7 +25,19 @@ const stub = (ch, fn) => ipcMain.handle(ch, fn);
 const NL = String.fromCharCode(10);
 const S = (...lines) => lines.join(NL);
 
+// What the main process would say about a signed-in account. Nothing real: the
+// picture is of the pane, not of anyone's account.
+const ACCOUNT = {
+  configured: true, signedIn: true, needsAuth: false, signingIn: false,
+  account: { sub: '1', name: 'Sara Ahmadi', email: 'sara@example.com' }, avatar: '',
+  sync: { state: 'idle', enabled: true, media: true, lastSync: Date.now() - 90 * 1000, last: { pulled: 3, pushed: 1 }, tooLarge: 0, hold: null }
+};
+
 app.whenReady().then(async () => {
+  stub('google-status', () => ACCOUNT);
+  stub('sync-ready', () => ACCOUNT);
+  stub('sync-now', () => ACCOUNT);
+  stub('sync-poke', () => ACCOUNT);
   stub('load-notes', () => store.notes);
   stub('save-notes', (_e, d) => { store.notes = d; return true; });
   stub('load-settings', () => store.settings);
@@ -38,10 +52,13 @@ app.whenReady().then(async () => {
   stub('restore-window', () => false);
 
   const win = new BrowserWindow({
-    width: HD ? 1180 : 720, height: HD ? 720 : 470, show: true, backgroundColor: '#000',
+    width: HD ? 1180 : 720, height: HD ? 720 : 470, show: false, backgroundColor: '#000',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true,
-      zoomFactor: 1
+      zoomFactor: 1, backgroundThrottling: false,
+      // rendered off screen: a window nobody can see still paints every frame,
+      // and nobody can type into it
+      offscreen: true
     }
   });
   await win.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
@@ -61,7 +78,7 @@ app.whenReady().then(async () => {
 
   // A workspace with enough tabs that the rail has something to show.
   console.log('workspace: ' + await run(S(
-    'settings.theme = "next"; settings.animations = false;',
+    'settings.theme = "mono"; settings.animations = false;',
     'settings.railToolsCollapsed = false; settings.fastSaveEnabled = true;',
     'settings.aiChatEnabled = true; settings.promptLabEnabled = true;',
     'applySettings();',
@@ -77,6 +94,16 @@ app.whenReady().then(async () => {
     'return state.tabs.length + " tabs";'
   )));
   await nap(400);
+
+  if (SYNC_ONLY) {
+    console.log('account: ' + await run('openSettings(); setSettingsPane("account"); return true;'));
+    await nap(900);
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(OUT, 'new-sync.png'), img.toPNG());
+    console.log('new-sync.png: ' + (fs.statSync(path.join(OUT, 'new-sync.png')).size / 1024).toFixed(0) + ' KB');
+    app.quit();
+    return;
+  }
 
   // ---- 1. the fold, as a gif ----------------------------------------------
   // The strip captured is the rail and a little of the editor beside it, so
@@ -147,30 +174,15 @@ app.whenReady().then(async () => {
 
   if (HD) { app.quit(); return; }
 
-  // ---- the new face, whole-window ----------------------------------------
-  // Wider than the rest: this card is the whole app, so it needs the rail, a
-  // note with something in it, and the fill bar all in one frame.
-  win.setContentSize(1000, 640);
-  await nap(400);
-  console.log('look: ' + await run(S(
-    'settings.theme = "next"; settings.placeholderBarPosition = "right";',
-    'const t = state.tabs[0];',
-    't.name = "Landing page copy";',
-    't.content = "Write a landing page for [product]." + String.fromCharCode(10) +',
-    '  String.fromCharCode(10) + "Audience: [audience]" + String.fromCharCode(10) +',
-    '  "Tone: warm, clear, confident." + String.fromCharCode(10) + String.fromCharCode(10) +',
-    '  "## Structure" + String.fromCharCode(10) + String.fromCharCode(10) +',
-    '  "1. One line that says what it is" + String.fromCharCode(10) +',
-    '  "2. Three short paragraphs" + String.fromCharCode(10) + "3. A clear next step";',
-    'state.activeId = t.id; applySettings(); showEditorView();',
-    'setEditorText(t.content); editorLines().forEach(highlightLine);',
-    'updatePlaceholderPanel(); renderTabs(); updateCounts();',
-    'return settings.theme;'
+  // ---- the account pane ---------------------------------------------------
+  console.log('account: ' + await run(S(
+    'openSettings(); setSettingsPane("account");',
+    'return true;'
   )));
-  await nap(800);
-  await shot('new-look.png');
-  win.setContentSize(720, 470);
-  await nap(400);
+  await nap(900);
+  await shot('new-sync.png');
+  await run('closeSettings(); return true;');
+  await nap(300);
 
   // ---- 2. the password manager -------------------------------------------
   console.log('passwords: ' + await run(S(

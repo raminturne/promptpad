@@ -7,49 +7,21 @@
 // cannot be explained by a still.
 (function () {
   window.PP_WHATS_NEW = {
-    version: '4.3.0',
+    version: '4.4.0',
     cards: [
       {
-        id: 'look',
-        img: 'new-look.png',
-        title: { en: 'A new look', fa: 'ظاهر تازه' },
+        id: 'sync',
+        img: 'new-sync.png',
+        title: { en: 'Your notes on every device', fa: 'یادداشت‌هایت روی هر دستگاه' },
         body: {
-          en: 'PromptPad has a face of its own: a quieter palette, a sans typeface and '
-            + 'flat controls, in light and dark. Nothing moved — every button is where it '
-            + 'was and does what it did. Prefer the old look? '
-            + 'Settings → Theme → Forest brings it straight back, along with the other 76.',
-          fa: 'پرامپت‌پد ظاهر تازه‌ای دارد: پالت آرام‌تر، فونت سنس‌سریف و دکمه‌های تخت، '
-            + 'در دو حالت روشن و تیره. هیچ چیزی جابه‌جا نشده — هر دکمه همان‌جاست و همان کار را می‌کند. '
-            + 'ظاهر قبلی را بیشتر دوست داری؟ از Settings ← Theme ← Forest یک‌کلیکه برمی‌گردد، '
-            + 'کنار ۷۶ تم دیگر.'
-        }
-      },
-      {
-        id: 'fold',
-        img: 'new-fold.gif',
-        title: { en: 'The panel buttons fold away', fa: 'دکمه‌های پنل جمع می‌شوند' },
-        body: {
-          en: 'There is a thin line under templates, passwords, my tokens and the rest. '
-            + 'Click it and the whole group rolls up so your tabs take the space; click it '
-            + 'again and they come back. PromptPad remembers which way you left it.',
-          fa: 'زیر templates و passwords و my tokens و بقیه، یک خط نازک هست. '
-            + 'روی آن کلیک کنی کل گروه جمع می‌شود و تب‌ها جای‌شان را می‌گیرند؛ دوباره کلیک کنی برمی‌گردند. '
-            + 'پرامپت‌پد یادش می‌ماند آخرین بار کدام حالت بوده.'
-        }
-      },
-      {
-        id: 'passwords',
-        img: 'new-passwords.png',
-        title: { en: 'Passwords and My Tokens', fa: 'گذرواژه‌ها و توکن‌های من' },
-        body: {
-          en: 'A login per site, and your API keys in one place. If you have set a PIN for '
-            + 'locked notes, every password is encrypted with the same key and only readable '
-            + 'while the vault is open. Search filters by site and username — never by the '
-            + 'password itself. Hide either panel in Settings → Layout → Sidebar.',
-          fa: 'برای هر سایت یک ورود، و کلیدهای API یک‌جا. '
-            + 'اگر برای قفل یادداشت‌ها PIN گذاشته باشی، همه‌ی گذرواژه‌ها با همان کلید رمز می‌شوند '
-            + 'و فقط وقتی والت باز است خوانده می‌شوند. جست‌وجو روی سایت و نام کاربری کار می‌کند، '
-            + 'نه روی خودِ گذرواژه. هرکدام از دو پنل را از Settings ← Layout ← Sidebar مخفی کن.'
+          en: 'Settings → Account → Sign in with Google. Your notes then follow you between '
+            + 'devices through a private, hidden folder in your own Google Drive — PromptPad has '
+            + 'no server of its own, and nothing you type is ever overwritten by a sync. '
+            + 'Locked notes, passwords and tokens stay on each device.',
+          fa: 'از Settings ← Account ← Sign in with Google. بعد از آن یادداشت‌هایت از طریق یک پوشه‌ی '
+            + 'خصوصی و پنهان در گوگل‌درایوِ خودت بین دستگاه‌هایت می‌آیند — پرامپت‌پد سرور خودش را ندارد '
+            + 'و چیزی که تایپ می‌کنی هرگز با همگام‌سازی رونویسی نمی‌شود. '
+            + 'یادداشت‌های قفل‌شده، گذرواژه‌ها و توکن‌ها روی هر دستگاه می‌مانند.'
         }
       }
     ]

@@ -58,8 +58,9 @@ app.whenReady().then(async () => {
 
   // ---------------------------------------------------------- phase 1: shots
   const win = new BrowserWindow({
-    width: 940, height: 620, useContentSize: true, show: true, backgroundColor: '#202120',
-    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true }
+    width: 940, height: 620, useContentSize: true, show: false, backgroundColor: '#0a0a0a',
+    // off screen: nobody can see or type into it, and it still paints every frame
+    webPreferences: { preload: path.join(ROOT, 'preload.js'), contextIsolation: true, offscreen: true, backgroundThrottling: false }
   });
   await win.loadFile(path.join(ROOT, 'src', 'index.html'));
   win.webContents.setZoomFactor(1);
@@ -72,7 +73,7 @@ app.whenReady().then(async () => {
   await nap(800);
 
   console.log('seed: ' + await run(S(
-    'settings.theme = "next"; settings.animations = false; settings.railWidth = 190;',
+    'settings.theme = "mono"; settings.animations = false; settings.railWidth = 190;',
     'settings.placeholderBarPosition = "right"; settings.promptLabEnabled = true;',
     'settings.aiChatEnabled = true; settings.fastSaveEnabled = true;',
     'settings.whatsNewSeen = "4.3.0"; settings.lastVersion = "4.3.0"; settings.donateSeenVersion = "4.3.0";',
@@ -163,7 +164,7 @@ app.whenReady().then(async () => {
       Blanks you fill in when you use them, a library of the ones that worked,
       and a window that stays on top of your work.</div>
     <div class="feats"><span>Tabs</span><span>Blocks</span><span>Blanks</span>
-      <span>Prompt Lab</span><span>AI Chat</span><span>78 themes</span></div>
+      <span>Prompt Lab</span><span>AI Chat</span><span>76 themes</span></div>
   </div>`;
 
   const page = new BrowserWindow({

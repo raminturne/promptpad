@@ -16,6 +16,7 @@ let qcWindow = null;
 let tray = null;
 let quitting = false;
 let closeToTray = false;
+let cloud = null; // the Google sync engine, once the app is ready (see "Google account & sync")
 
 // ---- Handy (peek) mode: window collapses to a thin line at the screen edge
 // and slides open on hover. See the handy-* IPC handlers below. ----
@@ -42,6 +43,9 @@ let quickCaptureOn = false; // whether the shortcut is currently registered
 
 // Dev/testing: run against an isolated data directory (also isolates the
 // single-instance lock), e.g. electron . --pp-data-dir=C:\tmp\pp-test
+// Dev/testing: a run driven by a script keeps its window out of the way (never
+// shown, never takes focus), so a person working next to it is not typed into.
+const testHidden = !app.isPackaged && process.argv.includes('--pp-test-hidden');
 const dataDirArg = process.argv.find((a) => a.startsWith('--pp-data-dir='));
 if (dataDirArg) {
   try { app.setPath('userData', dataDirArg.slice('--pp-data-dir='.length)); } catch {}
@@ -246,7 +250,7 @@ function createWindow(BrowserWindow) {
     minHeight: 300,
     x: win.x,
     y: win.y,
-    show: !bootHandy,
+    show: !bootHandy && !testHidden,
     frame: false,
     transparent: false,
     ...(glassTheme ? { backgroundMaterial: 'acrylic' } : {}),
@@ -449,7 +453,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-  const { BrowserWindow, ipcMain, shell, Tray, Menu, dialog, net, globalShortcut, session, screen, Notification, desktopCapturer } = require('electron');
+  const { BrowserWindow, ipcMain, shell, Tray, Menu, dialog, net, globalShortcut, session, screen, Notification, desktopCapturer, safeStorage } = require('electron');
 
   DATA_FILE = path.join(app.getPath('userData'), 'promptpad-data.json');
 
@@ -540,7 +544,9 @@ if (!app.requestSingleInstanceLock()) {
     // Tokens are not mirrored: one copy of a secret is enough.
     const { tokens: _tokens, passwords: _passwords, ...ws } = notes || {};
     data.notes = { ...ws, promptLab: (data.shared && data.shared.promptLab) || [] };
-    return writeData(data);
+    const saved = writeData(data);
+    if (saved && cloud) cloud.noteSaved(); // sync follows shortly after typing pauses
+    return saved;
   });
 
   // ---------- Profiles ----------
@@ -2058,6 +2064,8 @@ if (!app.requestSingleInstanceLock()) {
       // through.
       parsed = migrateProfiles(parsed);
       writeData(parsed);
+      // What the backup lacks must not read as "deleted" to the cloud.
+      if (cloud) cloud.resetBase();
       return { ok: true };
     } catch (err) {
       console.error('import failed', err);
@@ -2498,8 +2506,172 @@ if (!app.requestSingleInstanceLock()) {
     return true;
   });
 
+  // ---------- Google account & sync ----------
+  // Sign in with Google, and keep notes in step across devices through the
+  // user's own Drive (its hidden app folder, reachable only by PromptPad). The
+  // rest of the app does not depend on any of this: with no client id in
+  // cloud/config.js, or nobody signed in, none of it does anything.
+  {
+    const cloudConfig = require('./cloud/config');
+    const { createGoogleAuth } = require('./cloud/google-auth');
+    const { createDrive } = require('./cloud/drive');
+    const { createEngine } = require('./cloud/engine');
+
+    const cfg = cloudConfig.load({ packaged: app.isPackaged, env: process.env });
+    // Chromium's network stack, not Node's: it follows the system proxy / VPN
+    // settings, which is how most people reach Google from some countries.
+    const netFetch = (url, init) => net.fetch(url, init);
+    const toRenderer = (channel, payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+    };
+    let rendererReady = false;
+    let avatar = '';
+    let seq = 0;
+    const waiters = new Map(); // patch / reload id -> resolver
+
+    // The profile picture is kept as a local file and shown through ppimg://, so
+    // the page never has to load anything from Google's servers.
+    async function refreshAvatar(account) {
+      avatar = '';
+      if (!account || !account.picture) return;
+      const name = 'ga-' + String(account.sub).replace(/[^0-9a-z]/gi, '') + '.jpg';
+      const file = path.join(IMAGES_DIR, name);
+      try {
+        const stale = !fs.existsSync(file) || Date.now() - fs.statSync(file).mtimeMs > 24 * 3600 * 1000;
+        if (stale) {
+          const url = /=s\d+/.test(account.picture) ? account.picture : account.picture + '=s96-c';
+          const res = await net.fetch(url);
+          if (res.ok) fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+        }
+      } catch (e) { /* keep whatever is already there */ }
+      if (fs.existsSync(file)) avatar = name;
+    }
+
+    const auth = createGoogleAuth({
+      cfg,
+      fetchFn: netFetch,
+      openExternal: (u) => {
+        // Development only: let a test read the consent URL instead of opening a browser.
+        if (!app.isPackaged && process.env.PP_OPEN_URL_FILE) {
+          fs.writeFileSync(process.env.PP_OPEN_URL_FILE, u);
+          return Promise.resolve();
+        }
+        return shell.openExternal(u);
+      },
+      safeStorage,
+      dir: app.getPath('userData'),
+      onChange: () => toRenderer('google-status', fullStatus()),
+      log: (...a) => console.error('[google]', ...a)
+    });
+
+    const engine = createEngine({
+      dir: app.getPath('userData'),
+      log: (...a) => console.error('[sync]', ...a),
+      drive: createDrive({ fetchFn: netFetch, getToken: (force) => auth.getAccessToken(force), base: cfg.apiBase }),
+      host: {
+        getData: () => ensureData(),
+        commit: (d) => writeData(d),
+        emptyWorkspace,
+        withShared,
+        blobDir: (kind) => (kind === 'i' ? IMAGES_DIR : FILES_DIR),
+        emit: (ev, payload) => {
+          if (ev === 'status') toRenderer('google-status', fullStatus());
+          else toRenderer('sync-event', { ev, payload });
+        },
+        // A copy of the data file before a merge that may overwrite things, the
+        // last three kept. Cheap insurance for a feature that edits your notes.
+        backup: (reason) => {
+          writeData(ensureData());
+          const dir = path.dirname(DATA_FILE);
+          const stem = path.basename(DATA_FILE).replace(/\.json$/, '') + '.' + reason + '-';
+          fs.copyFileSync(DATA_FILE, path.join(dir, stem + Date.now() + '.json'));
+          const old = fs.readdirSync(dir).filter((f) => f.startsWith(stem)).sort();
+          while (old.length > 3) { try { fs.unlinkSync(path.join(dir, old.shift())); } catch {} }
+        },
+        // The open workspace and the Prompt Lab live in the renderer; it applies
+        // remote changes itself so that nothing being typed is overwritten.
+        applyActive: (patch) => new Promise((resolve) => {
+          const keys = patch.ops.map((o) => o.key);
+          const none = { applied: [], skipped: keys };
+          if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) { resolve(none); return; }
+          const id = ++seq;
+          const timer = setTimeout(() => { waiters.delete(id); resolve(none); }, 20000);
+          waiters.set(id, (res) => { clearTimeout(timer); resolve(res || none); });
+          toRenderer('sync-patch', { id, scope: patch.scope, ops: patch.ops });
+        }),
+        reloadAll: () => new Promise((resolve) => {
+          if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) { resolve(); return; }
+          const id = ++seq;
+          const timer = setTimeout(() => { waiters.delete(id); resolve(); }, 15000);
+          waiters.set(id, () => { clearTimeout(timer); resolve(); });
+          toRenderer('sync-reload', { id });
+        })
+      }
+    });
+    cloud = engine;
+
+    function fullStatus() {
+      return { ...auth.status(), avatar, sync: engine.status() };
+    }
+
+    ipcMain.handle('google-status', () => fullStatus());
+
+    ipcMain.handle('google-signin', async () => {
+      try {
+        const account = await auth.signIn();
+        await refreshAvatar(account);
+        engine.start(account);
+        if (!testHidden && mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); }
+        return { ok: true, status: fullStatus() };
+      } catch (e) {
+        return { ok: false, code: (e && e.code) || 'error', message: String((e && e.message) || e), status: fullStatus() };
+      }
+    });
+
+    ipcMain.handle('google-cancel', () => { auth.cancel(); return true; });
+
+    ipcMain.handle('google-signout', async () => {
+      await engine.stop(false);
+      await auth.signOut();
+      avatar = '';
+      return fullStatus();
+    });
+
+    ipcMain.handle('sync-now', async () => { await engine.syncNow(); return fullStatus(); });
+    // A sync setting changed in the renderer: let the engine notice.
+    ipcMain.handle('sync-poke', () => { engine.request('poke'); return fullStatus(); });
+    ipcMain.handle('sync-resolve-hold', (_e, choice) => { engine.resolveHold(choice === 'delete' ? 'delete' : 'restore'); return fullStatus(); });
+    ipcMain.handle('sync-delete-cloud', async () => {
+      try { return await engine.deleteCloud(); }
+      catch (e) { return { ok: false, message: String((e && e.message) || e) }; }
+    });
+
+    // The renderer says it has finished booting; only now can it take a patch.
+    ipcMain.handle('sync-ready', async () => {
+      rendererReady = true;
+      const s = auth.status();
+      if (s.signedIn && !s.needsAuth) {
+        await refreshAvatar(s.account);
+        engine.start(s.account);
+      }
+      return fullStatus();
+    });
+
+    ipcMain.handle('sync-patch-result', (_e, id, res) => {
+      const done = waiters.get(id);
+      if (done) { waiters.delete(id); done(res); }
+    });
+    ipcMain.handle('sync-reload-done', (_e, id) => {
+      const done = waiters.get(id);
+      if (done) { waiters.delete(id); done(); }
+    });
+  }
+
   app.on('will-quit', () => {
     try { globalShortcut.unregisterAll(); } catch {}
+    // Stamp edit times for anything typed in the last few seconds, so the next
+    // launch syncs it with the time it was really written.
+    try { if (cloud) cloud.flushTrack(); } catch {}
   });
 
   createWindow(BrowserWindow);

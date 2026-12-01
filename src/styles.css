@@ -4471,264 +4471,6 @@ body {
 .dc-mod-meta { font-size: 10px; color: var(--muted); }
 .dc-mod-acts { display: flex; gap: 4px; flex-shrink: 0; }
 
-/* =========================================================
-   NEXT — the 2026 face of the app
-   =========================================================
-   A theme that restyles the whole chrome rather than recolouring it: a sans
-   typeface, flat controls, hairline rules, and an accent that is almost the
-   text colour. Nothing in here moves a control or changes what one does —
-   every rule is appearance, so the app behaves the same in Next as it does in
-   Forest, and Settings -> Theme switches back to the old look in one click.
-   ========================================================= */
-.app.fx-next {
-  --radius: 6px;
-  --border: color-mix(in srgb, var(--text) 12%, transparent);
-  --border-strong: color-mix(in srgb, var(--text) 19%, transparent);
-  --muted: color-mix(in srgb, var(--text) 55%, transparent);
-  --muted-2: color-mix(in srgb, var(--text) 72%, transparent);
-  /* The accent is near-white (near-black in the light pair), so its washes are
-     neutral greys rather than a tint — which is what makes the design read as
-     one colour. */
-  --accent-soft: color-mix(in srgb, var(--text) 11%, transparent);
-  --accent-glow: color-mix(in srgb, var(--text) 22%, transparent);
-  --tab-pad-y: 9px;
-  --tab-font: 12.5px;
-  letter-spacing: 0;
-}
-
-/* ---- title bar ---- */
-.app.fx-next .titlebar {
-  height: 44px;
-  padding: 0 8px 0 12px;
-}
-/* The mark replaces the dot: same element, same ten themes that restyle it,
-   but here it carries the artwork. */
-.app.fx-next .brand-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: url("logo-next.svg") center / contain no-repeat;
-  box-shadow: none;
-}
-.app.fx-next .brand-name {
-  text-transform: none;
-  letter-spacing: -0.3px;
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--text);
-}
-.app.fx-next .profile-chip { border-radius: 6px; }
-.app.fx-next .win-btn { border-radius: 6px; }
-.app.fx-next .win-btn.active { color: var(--text); background: var(--elevated-hi); }
-.app.fx-next .win-btn.active svg path { fill: none; }
-
-/* ---- the rail ---- */
-.app.fx-next .rail { padding: 10px; gap: 4px; }
-.app.fx-next .add-btn {
-  border: 1px solid var(--border-strong);
-  border-style: solid;
-  height: 36px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  letter-spacing: 0;
-  color: var(--muted-2);
-  margin-bottom: 6px;
-}
-.app.fx-next .add-btn:hover {
-  border-color: var(--border-strong);
-  background: var(--elevated-hi);
-  color: var(--text);
-}
-.app.fx-next .templates-btn {
-  height: 34px;
-  padding: 0 10px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  letter-spacing: 0;
-  text-transform: none;
-  border-radius: 6px;
-}
-.app.fx-next .templates-btn:hover {
-  background: var(--elevated);
-  color: var(--text);
-  border-color: transparent;
-}
-.app.fx-next .templates-btn.active {
-  background: var(--elevated-hi);
-  color: var(--text);
-}
-.app.fx-next .rail-fold { opacity: .4; }
-.app.fx-next .rail-fold:hover { opacity: .9; color: var(--text); }
-
-.app.fx-next .tab {
-  border-radius: 6px;
-  padding: var(--tab-pad-y) 9px var(--tab-pad-y) 10px;
-  letter-spacing: 0;
-}
-.app.fx-next .tab.active { background: var(--elevated-hi); }
-/* The coloured edge is the user's own mark on a tab, so it stays — just
-   quieter, the way everything else in this theme is. */
-.app.fx-next .tab::before { width: 2px; border-radius: 2px; }
-.app.fx-next .tab-group-header {
-  letter-spacing: .4px;
-  text-transform: none;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-/* ---- editor ---- */
-.app.fx-next .editor-area {
-  line-height: 1.85;
-  --ed-pad-y: 26px;
-  --ed-pad-x: 30px;
-}
-.app.fx-next .editor-area .ln { padding: 1px 0; }
-
-/* ---- the fill bar, as the mockup's Variables panel ---- */
-.app.fx-next .placeholder-bar.pos-right {
-  background: var(--bg);
-  padding: 20px 16px;
-}
-.app.fx-next .placeholder-bar.pos-right .placeholder-field label {
-  font-size: 11.5px;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-}
-.app.fx-next .placeholder-count {
-  letter-spacing: .3px;
-  text-transform: none;
-  font-size: 12px;
-  color: var(--muted-2);
-}
-.app.fx-next .placeholder-field input,
-.app.fx-next .placeholder-field select,
-.app.fx-next .text-input,
-.app.fx-next .mini-dialog input,
-.app.fx-next .panel-search-input {
-  background: var(--elevated);
-  border-radius: 6px;
-  font-size: 12.5px;
-}
-.app.fx-next .placeholder-field input::placeholder,
-.app.fx-next .text-input::placeholder { color: var(--muted); }
-
-/* ---- the bar along the bottom ---- */
-.app.fx-next .statusbar { height: 40px; padding: 0 14px 0 18px; }
-.app.fx-next .counts { font-size: 11px; letter-spacing: 0; color: var(--muted); }
-.app.fx-next .copy-btn {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  height: 28px;
-  padding: 0 11px;
-  font-size: 12px;
-  letter-spacing: 0;
-  border-radius: 6px;
-}
-.app.fx-next .copy-btn:hover {
-  background: var(--elevated-hi);
-  color: var(--text);
-  border-color: transparent;
-}
-.app.fx-next .copy-btn:active { transform: translateY(1px) scale(1); }
-
-/* ---- panels, cards and dialogs ---- */
-.app.fx-next .templates-card,
-.app.fx-next .guide-card,
-.app.fx-next .wn-card,
-.app.fx-next .settings-card,
-.app.fx-next .mini-dialog {
-  border-radius: 10px;
-  border-color: var(--border-strong);
-  box-shadow: 0 16px 44px rgba(0, 0, 0, .30);
-}
-.app.fx-next .templates-title,
-.app.fx-next .guide-title {
-  letter-spacing: .5px;
-  text-transform: none;
-  font-size: 13px;
-  color: var(--text);
-  font-weight: 600;
-}
-.app.fx-next .template-use-btn {
-  background: var(--accent);
-  color: var(--bg);
-  border-color: transparent;
-  border-radius: 6px;
-  letter-spacing: 0;
-}
-.app.fx-next .template-use-btn:hover { opacity: .88; background: var(--accent); color: var(--bg); }
-.app.fx-next .template-del-btn {
-  border-color: var(--border-strong);
-  border-radius: 6px;
-  letter-spacing: 0;
-  color: var(--muted-2);
-}
-.app.fx-next .template-del-btn:hover { background: var(--elevated-hi); color: var(--text); }
-
-/* ---- settings ---- */
-.app.fx-next .set-tab {
-  letter-spacing: 0;
-  text-transform: none;
-  border-radius: 6px;
-}
-.app.fx-next .set-label {
-  letter-spacing: .3px;
-  text-transform: none;
-  font-size: 12.5px;
-  color: var(--muted-2);
-}
-.app.fx-next .seg-btn { border-radius: 6px; letter-spacing: 0; }
-.app.fx-next .kbd,
-.app.fx-next kbd { border-radius: 4px; }
-
-.app.fx-next .tab.active:not(.has-color)::before { transform: translateY(-50%) scaleY(0); }
-.app.fx-next .tab.has-color::before { width: 2px; border-radius: 0 2px 2px 0; }
-
-/* ---- title bar: the mock's spacing, and one glyph per state ---- */
-#themeSwitchBtn .moon-icon,
-#themeSwitchBtn.is-light .sun-icon { display: none; }
-#themeSwitchBtn.is-light .moon-icon { display: block; }
-
-.app.fx-next .win-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  color: var(--muted);
-}
-.app.fx-next .win-btn svg { width: 16px; height: 16px; }
-.app.fx-next .win-btn:hover { background: var(--elevated-hi); color: var(--text); }
-/* The window controls sit apart from the app's own buttons, with a hairline
-   between the two groups — the one in the mock. */
-.app.fx-next #minBtn { margin-left: 12px; }
-.app.fx-next #minBtn::after {
-  content: "";
-  position: absolute;
-  left: -7px;
-  top: 50%;
-  width: 1px;
-  height: 17px;
-  margin-top: -8.5px;
-  background: color-mix(in srgb, var(--text) 26%, transparent);
-}
-.app.fx-next #minBtn { position: relative; }
-.app.fx-next .win-btn--close:hover { background: #a23a37; color: #fff; }
-.app.fx-next .win-controls { gap: 1px; }
-
-/* ---- the profile chip, flat like everything else here ---- */
-.app.fx-next .profile-chip {
-  border: none;
-  background: transparent;
-  height: 28px;
-  color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0;
-}
-.app.fx-next .profile-chip:hover { background: var(--elevated-hi); color: var(--text); }
-
 /* ---------- Persian / RTL ---------- */
 /* Setting dir="rtl" on <html> already flips flex order, text alignment and all
    logical properties. These rules only fix the places that still use physical
@@ -7228,3 +6970,82 @@ html.no-anim *::after {
 @media (prefers-reduced-motion: reduce) {
   .fs-msg-pick, .fs-msg-pick::after { transition: none; }
 }
+
+/* =========================================================
+   ACCOUNT — Google sign-in and sync (Settings -> Account)
+   ========================================================= */
+/* Google's own button, in its two official colourways: the dark one for dark
+   themes, the light one for light themes. */
+.gsi-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  height: 40px; padding: 0 16px 0 12px;
+  border-radius: 20px;
+  border: 1px solid #8e918f; background: #131314; color: #e3e3e3;
+  font: 500 14px/1 "Google Sans", Roboto, "Segoe UI", Arial, sans-serif;
+  letter-spacing: .1px;
+  cursor: pointer;
+  transition: background .15s, box-shadow .15s, border-color .15s;
+}
+.gsi-btn:hover { background: #1f2021; border-color: #c4c7c5; }
+.gsi-btn:active { background: #2a2b2c; }
+.gsi-btn:disabled { opacity: .6; cursor: default; }
+.theme-light .gsi-btn, .app.theme-light .gsi-btn { background: #fff; color: #1f1f1f; border-color: #747775; }
+.theme-light .gsi-btn:hover, .app.theme-light .gsi-btn:hover { background: #f8f9fa; border-color: #5f6368; box-shadow: 0 1px 2px rgba(60,64,67,.3); }
+.app.rtl .gsi-btn { padding: 0 12px 0 16px; }
+
+.set-hint .linklike {
+  background: none; border: none; padding: 0; margin-inline-start: 6px;
+  color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline;
+}
+.acct-error { color: var(--danger); }
+
+.acct-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; margin-bottom: 10px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--elevated);
+}
+.acct-avatar {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-soft) center / cover no-repeat;
+  color: var(--accent); font-size: 16px; font-weight: 600;
+  overflow: hidden;
+}
+.acct-who { min-width: 0; line-height: 1.35; }
+.acct-name { font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-email { font-size: 11px; color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: start; }
+
+.acct-status {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 12px; font-size: 11.5px; color: var(--muted-2);
+}
+.acct-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.acct-status[data-state="ok"] .acct-dot { background: #6fbf7e; }
+.acct-status[data-state="syncing"] .acct-dot { background: var(--accent); animation: pp-acct-pulse 1s ease-in-out infinite; }
+.acct-status[data-state="warn"] .acct-dot { background: #e0b44f; }
+.acct-status[data-state="error"] .acct-dot { background: var(--danger); }
+.acct-status[data-state="error"] { color: var(--danger); }
+.acct-status[data-state="paused"] .acct-dot { background: var(--muted); }
+@keyframes pp-acct-pulse { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+
+#acctIn .recovery-actions .custom-action-btn,
+#acctDanger .custom-action-btn {
+  border: 1px solid var(--border-strong); padding: 7px 12px; font-size: 12px;
+  color: var(--text); background: transparent; font-family: var(--font);
+  transition: border-color .12s, background .12s, color .12s;
+}
+#acctIn .recovery-actions .custom-action-btn:hover { border-color: var(--accent); }
+#acctIn .recovery-actions .custom-action-btn:disabled { opacity: .5; cursor: default; }
+#acctDanger .custom-action-btn { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+#acctDanger .custom-action-btn:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+/* a small dot on the settings gear when sync needs the user */
+.win-btn { position: relative; }
+.win-btn.has-alert::after {
+  content: ''; position: absolute; top: 4px; right: 5px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--danger); box-shadow: 0 0 0 2px var(--bg);
+}
+.gsi-btn + .set-hint, .gsi-btn + .acct-error { margin-top: 12px; }
+#acctWaiting { margin-top: 10px; }

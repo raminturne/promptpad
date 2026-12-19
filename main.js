@@ -735,6 +735,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   ipcMain.handle('check-update', async () => {
+    // The Microsoft Store build is updated by the Store itself; it must not
+    // point people at GitHub downloads.
+    if (process.windowsStore) return null;
     const { net } = require('electron');
     return new Promise((resolve) => {
       const req = net.request({
@@ -763,7 +766,9 @@ if (!app.requestSingleInstanceLock()) {
   let autoUpdater = null;
   let lastUpdaterError = null;
   try { ({ autoUpdater } = require('electron-updater')); } catch {}
-  const updaterSupported = !!(autoUpdater && app.isPackaged && process.platform !== 'darwin');
+  // Not in the Microsoft Store build (MSIX): the install folder is read-only and
+  // the Store delivers updates.
+  const updaterSupported = !!(autoUpdater && app.isPackaged && process.platform !== 'darwin' && !process.windowsStore);
   if (updaterSupported) {
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
@@ -814,7 +819,8 @@ if (!app.requestSingleInstanceLock()) {
   // without this they are indistinguishable to the person reporting it.
   ipcMain.handle('updater-status', () => ({
     supported: updaterSupported,
-    reason: !autoUpdater ? 'module-missing'
+    reason: process.windowsStore ? 'store'
+      : !autoUpdater ? 'module-missing'
       : !app.isPackaged ? 'dev-build'
         : process.platform === 'darwin' ? 'macos-unsigned'
           : null,

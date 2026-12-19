@@ -13389,7 +13389,8 @@ async function syncUpdaterStatus() {
     const why = {
       'macos-unsigned': tr('upd.mac',
         'On macOS PromptPad cannot update itself (the builds are not code-signed), so it opens the release page instead.'),
-      'dev-build': tr('upd.dev', 'This is a development build, so updates open the release page instead.'),
+      'store': tr('upd.store', 'This copy comes from the Microsoft Store, which updates it for you.'),
+      'dev-build': tr('upd.dev','This is a development build, so updates open the release page instead.'),
       'module-missing': tr('upd.missing', 'The updater component is missing from this build, so updates open the release page instead.')
     }[st.reason];
     el.textContent = why || tr('upd.fallback', 'Updates open the release page in your browser.');

@@ -97,6 +97,18 @@
       ],
       "icon": "build/icon-1024.png",
       "category": "public.app-category.productivity"
+    },
+    "appx": {
+      "identityName": "RaminT.PromptPadAI",
+      "publisher": "CN=1E7C5D38-3979-4693-83EC-067C9CFE25DA",
+      "publisherDisplayName": "RaminT",
+      "displayName": "PromptPad AI",
+      "applicationId": "PromptPad",
+      "backgroundColor": "#16181d",
+      "languages": [
+        "en-US",
+        "fa-IR"
+      ]
     }
   }
 }

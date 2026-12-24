@@ -10,11 +10,11 @@
 ## Download
 
 <!-- downloads:start -->
-[![Windows Installer v4.3.1](https://img.shields.io/badge/Windows-Installer%20v4.3.1-0b65c2?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.3.1/PromptPad-Setup-4.3.1.exe)
-[![macOS Apple Silicon v4.3.1](https://img.shields.io/badge/macOS-Apple%20Silicon%20v4.3.1-1b1b1f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.3.1/PromptPad-4.3.1-arm64.dmg)
-[![macOS Intel v4.3.1](https://img.shields.io/badge/macOS-Intel%20v4.3.1-3a3a40?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.3.1/PromptPad-4.3.1.dmg)
-[![Linux .deb v4.3.1](https://img.shields.io/badge/Linux-.deb%20v4.3.1-e05a1b?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.3.1/promptpad_4.3.1_amd64.deb)
-[![Linux .AppImage v4.3.1](https://img.shields.io/badge/Linux-.AppImage%20v4.3.1-5a5a60?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.3.1/PromptPad-4.3.1.AppImage)
+[![Windows Installer v4.4.0](https://img.shields.io/badge/Windows-Installer%20v4.4.0-0b65c2?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.4.0/PromptPad-Setup-4.4.0.exe)
+[![macOS Apple Silicon v4.4.0](https://img.shields.io/badge/macOS-Apple%20Silicon%20v4.4.0-1b1b1f?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.4.0/PromptPad-4.4.0-arm64.dmg)
+[![macOS Intel v4.4.0](https://img.shields.io/badge/macOS-Intel%20v4.4.0-3a3a40?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.4.0/PromptPad-4.4.0.dmg)
+[![Linux .deb v4.4.0](https://img.shields.io/badge/Linux-.deb%20v4.4.0-e05a1b?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.4.0/promptpad_4.4.0_amd64.deb)
+[![Linux .AppImage v4.4.0](https://img.shields.io/badge/Linux-.AppImage%20v4.4.0-5a5a60?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/raminturne/promptpad/releases/download/v4.4.0/PromptPad-4.4.0.AppImage)
 <!-- downloads:end -->
 
 Windows may warn that the publisher is unknown — the builds are not code-signed. **More info → Run anyway**. On macOS, open it with right-click → **Open** the first time. Already have PromptPad? It updates itself.
@@ -22,6 +22,44 @@ Windows may warn that the publisher is unknown — the builds are not code-signe
 **A desktop notepad built for writing AI prompts.** Not a text editor with a folder of prompts in it: tabs that keep one prompt each, reusable **blocks**, blanks you fill in at the moment you use them, and a **Prompt Lab** to keep the ones that worked. Built with Electron, in a window that stays on top of whatever you are working in.
 
 Everything else is in there too — slash commands, **PIN-locked notes** encrypted on disk, **voice notes** you drop mid-sentence, inline images and **video**, templates, find & replace, a Telegram-style Fast Save, a free built-in AI chat, one-click AI actions, speech-to-text, a handy edge-dock, todo checklists, a **Discover** gallery to share & reuse prompts, a global quick-capture hotkey — and **76 themes**, half of which are alive.
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/en-1-hero.jpg" alt="Your prompts, always one window away"></td>
+    <td width="50%"><img src="screenshots/en-2-prompt-lab.jpg" alt="Prompt Lab, your own prompt library"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/en-3-fast-save-ai.jpg" alt="Fast Save and AI Chat"></td>
+    <td width="50%"><img src="screenshots/en-4-themes.jpg" alt="76 themes"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/en-5-sync.jpg" alt="Google sign-in and sync"></td>
+    <td width="50%"><img src="screenshots/en-6-languages.jpg" alt="English and Persian"></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>فارسی</b></summary>
+<br>
+
+<table dir="rtl">
+  <tr>
+    <td width="50%"><img src="screenshots/fa-1-hero.jpg" alt="پرامپت‌هایت همیشه دم دست"></td>
+    <td width="50%"><img src="screenshots/fa-2-prompt-lab.jpg" alt="آزمایشگاه پرامپت"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/fa-3-fast-save-ai.jpg" alt="ذخیره سریع و چت هوش مصنوعی"></td>
+    <td width="50%"><img src="screenshots/fa-4-themes.jpg" alt="۷۶ تم"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshots/fa-5-sync.jpg" alt="ورود با گوگل و همگام‌سازی"></td>
+    <td width="50%"><img src="screenshots/fa-6-languages.jpg" alt="فارسی و انگلیسی"></td>
+  </tr>
+</table>
+
+</details>
 
 ## ✨ Features
 

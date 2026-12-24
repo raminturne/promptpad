@@ -1,6 +1,6 @@
 {
   "name": "promptpad",
-  "version": "4.4.0",
+  "version": "4.4.1",
   "description": "A compact, always-on-top notepad widget for writing AI prompts",
   "main": "main.js",
   "author": "PromptPad",
@@ -104,7 +104,7 @@
       "publisherDisplayName": "RaminT",
       "displayName": "PromptPad AI",
       "applicationId": "PromptPad",
-      "backgroundColor": "#16181d",
+      "backgroundColor": "#252725",
       "languages": [
         "en-US",
         "fa-IR"

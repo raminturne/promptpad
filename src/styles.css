@@ -1467,7 +1467,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 8px 10px 16px;
+  /* Logical, so the title keeps its wider margin when the layout is mirrored. */
+  padding-block: 10px;
+  padding-inline: 16px 8px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -1485,13 +1487,13 @@ body {
 .settings-tabs {
   display: flex;
   /* One line, always. Wrapping put "About" on a row of its own, which read as
-     a layout accident rather than a second row of tabs. Eight of them do not
-     fit a narrow window, so the strip scrolls sideways instead. */
+     a layout accident rather than a second row of tabs. The strip scrolls
+     sideways when a theme's font or a narrow window leaves them no room. */
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  gap: 2px;
-  padding: 8px 10px;
+  gap: 1px;
+  padding: 8px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -1507,11 +1509,11 @@ body {
 .set-tab {
   -webkit-app-region: no-drag;
   font-family: var(--font);
-  /* Tightened so all eight fit a 430px panel on one row. Past that the strip
+  /* Tightened so all nine fit a 430px panel on one row. Past that the strip
      scrolls rather than wrapping — see .settings-tabs. */
   font-size: 10px;
   letter-spacing: 0;
-  padding: 4px 6px;
+  padding: 4px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -2069,7 +2071,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 8px 10px 16px;
+  /* Logical, so the title keeps its wider margin when the layout is mirrored. */
+  padding-block: 10px;
+  padding-inline: 16px 8px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -7049,3 +7053,170 @@ html.no-anim *::after {
 }
 .gsi-btn + .set-hint, .gsi-btn + .acct-error { margin-top: 12px; }
 #acctWaiting { margin-top: 10px; }
+
+/* =========================================================
+   NARROW WINDOWS AND READABILITY (4.4.1)
+   PromptPad opens at 500x440 and may be as small as 340x300. Everything below
+   is about those sizes: give the least important thing up first, and never let
+   one part slide over another or squeeze the text to nothing.
+   ========================================================= */
+
+/* ---------- Title bar ---------- */
+/* The buttons used to slide over the profile chip and the app name. */
+.titlebar-left { overflow: hidden; }
+.titlebar-left .brand-name { white-space: nowrap; }
+.win-controls { flex-shrink: 0; }
+@media (max-width: 620px) {
+  .profile-chip-name { display: none; }
+  .profile-chip { padding: 0 5px 0 4px; }
+}
+@media (max-width: 560px) {
+  .win-btn { width: 27px; }
+}
+@media (max-width: 470px) {
+  .titlebar { padding-left: 10px; }
+  .brand-name { display: none; }
+}
+@media (max-width: 400px) {
+  /* Focus mode and fullscreen keep their shortcuts (Ctrl+Shift+F, F11). */
+  #zenBtn, #fullscreenBtn { display: none; }
+  .app.zen-mode #zenBtn { display: grid; }
+}
+
+/* ---------- Sidebar ---------- */
+.rail { width: min(var(--rail-width), 34vw); }
+/* On a short window the eight labelled tool buttons left room for one note.
+   They become a grid of icons (names stay in the tooltips) so the notes, which
+   are what the sidebar is for, get the height back. */
+@media (max-height: 640px) {
+  .rail-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(26px, 1fr));
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .rail-tools .templates-btn {
+    position: relative;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    height: 30px;
+  }
+  .rail-tools .templates-btn > span:not(.fs-tab-count):not(:has(> svg)) { display: none; }
+  .rail-tools .templates-btn > span:has(> svg) { display: grid; place-items: center; }
+  .rail-tools .fs-tab-count {
+    position: absolute;
+    top: 1px; inset-inline-end: 1px;
+    margin: 0; padding: 0 3px;
+    min-width: 12px; line-height: 12px; font-size: 8px;
+  }
+}
+
+/* ---------- Fill-in fields above the text ----------
+   When the side panel would leave the text column too narrow, the fields move
+   above it (see syncPlaceholderPlacement). The saved choice is not changed. */
+.placeholder-bar.ph-auto-top {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 12px;
+  max-height: 42%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.placeholder-bar.ph-auto-top:not(.collapsed) .placeholder-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+  flex: none;
+}
+.placeholder-bar.ph-auto-top .placeholder-field { flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; }
+.placeholder-bar.ph-auto-top .placeholder-field label { max-width: none; }
+.placeholder-bar.ph-auto-top .placeholder-field-row { min-width: 0; }
+.placeholder-bar.ph-auto-top .placeholder-field-row > input,
+.placeholder-bar.ph-auto-top .placeholder-field-row > select { flex: 1; width: 100%; min-width: 0; }
+
+/* ---------- Composers (Fast Save, AI chat) ---------- */
+@media (max-width: 560px) {
+  .fs-inputbar { gap: 4px; padding: 8px; }
+  .fs-inputbar > .fs-input-btn,
+  .fs-inputbar > .fs-send { width: 32px; }
+  .fs-input { flex-basis: 60px; }
+}
+@media (max-width: 480px) {
+  /* Too narrow for one line: the text field takes its own row on top. */
+  .fs-inputbar > .fs-input { flex: 1 1 100%; order: -1; }
+  .fs-inputbar { justify-content: flex-end; }
+}
+
+/* ---------- Status bar, find bar, gallery cards ---------- */
+@media (max-width: 560px) {
+  /* Tokens matter more than characters for a prompt, and Copy needs the room. */
+  #charCount, .counts .dot-sep { display: none; }
+  .statusbar { padding: 0 8px 0 12px; }
+  .dc-card-img { aspect-ratio: 16 / 7; }
+  .find-count { min-width: 0; }
+}
+
+/* ---------- Settings ---------- */
+.set-toggle-text { flex: 1 1 150px; min-width: 0; }
+@media (max-width: 560px) {
+  .settings-tabs { padding: 8px 6px; gap: 1px; }
+  .set-tab { padding: 4px 3px; }
+}
+#googleSignInBtn { display: flex; width: max-content; max-width: 100%; margin: 4px 0 12px; }
+.recovery-actions .custom-action-btn {
+  border: 1px solid var(--border-strong);
+  color: var(--muted-2);
+  padding: 6px 10px;
+}
+.recovery-actions .custom-action-btn.ctx-danger { color: var(--danger); }
+.check-update-btn, .donate-btn { border-color: var(--border-strong); }
+
+/* ---------- Readability ----------
+   Secondary text was 42% of the text colour, which all but vanished on the
+   light themes. */
+.app {
+  --muted: color-mix(in srgb, var(--text) 52%, transparent);
+  --muted-2: color-mix(in srgb, var(--text) 70%, transparent);
+}
+.app.theme-light {
+  --muted: color-mix(in srgb, var(--text) 64%, transparent);
+  --muted-2: color-mix(in srgb, var(--text) 80%, transparent);
+  --border: color-mix(in srgb, var(--text) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* ---------- Note names in the sidebar ----------
+   Pin and close held a slot beside every name, so names were cut after a few
+   letters. They now appear over the end of the row on hover; a pinned note
+   keeps its pin where it was. */
+.tab:not(.pinned) .tab-pin,
+.tab .tab-close {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+  background: var(--elevated-hi);
+}
+.tab .tab-close { inset-inline-end: 5px; }
+.tab:not(.pinned) .tab-pin { inset-inline-end: 23px; }
+.app.close-off .tab:not(.pinned) .tab-pin { inset-inline-end: 5px; }
+.tab:not(:hover) .tab-close,
+.tab:not(:hover):not(.pinned) .tab-pin { opacity: 0; pointer-events: none; }
+@media (max-width: 420px) {
+  .tab-md { display: none; }
+  .tab-group-header { letter-spacing: 0; }
+}
+
+/* ---------- Persian paragraphs ----------
+   Right-to-left even while the layout is not mirrored, so punctuation lands at
+   the correct end. Code samples inside them stay left-to-right. */
+.app.lang-fa .set-hint,
+.app.lang-fa .backup-note { direction: rtl; }
+.app.lang-fa .set-hint b { direction: ltr; unicode-bidi: isolate; }
+.app.lang-fa .set-toggle-text small { unicode-bidi: plaintext; }
+
+/* The built-in category covers are near-black; on a light theme they read as
+   holes in the page. Inverted, they are a quiet light card. */
+.app.theme-light img[src*="category-images/"] { filter: invert(.93); }

@@ -1241,8 +1241,10 @@ function updateCounts() {
   const t = activeTab();
   const text = t ? t.content : '';
   const chars = text.length;
-  charCountEl.textContent = chars.toLocaleString('en-US') + (chars === 1 ? ' char' : ' chars');
-  tokenCountEl.textContent = '~' + estimateTokens(text).toLocaleString('en-US') + ' tokens';
+  charCountEl.textContent = chars.toLocaleString('en-US') + ' ' +
+    tr('count.chars', chars === 1 ? 'char' : 'chars');
+  tokenCountEl.textContent = '~' + estimateTokens(text).toLocaleString('en-US') + ' ' +
+    tr('count.tokens', 'tokens');
   updateFilesButton();
   // The counts share the status bar with the button row and no longer give
   // way to it, so growing from "0 chars" to "12,480 chars" takes width the
@@ -1443,7 +1445,7 @@ function updatePlaceholderPanel() {
 
   placeholderBarEl.classList.remove('hidden');
   placeholderCountEl.textContent =
-    tokens.length + (tokens.length === 1 ? ' placeholder' : ' placeholders');
+    tokens.length + ' ' + tr('ph.count', tokens.length === 1 ? 'placeholder' : 'placeholders');
   // Reading the clipboard is async, so it's kicked off here and the panel
   // rebuilds itself if the text turns out to have changed.
   if (tokens.some((tok) => /clipboard/i.test(tok))) refreshPhClipboard();
@@ -10323,13 +10325,9 @@ function applySettings() {
   document.documentElement.style.setProperty(
     '--rail-width', (settings.railWidth || 166) + 'px');
 
-  const barRight = settings.placeholderBarPosition === 'right';
-  editorBodyEl.classList.toggle('bar-right', barRight);
-  placeholderBarEl.classList.toggle('pos-right', barRight);
-  placeholderBarEl.classList.toggle('wrap-stack', !barRight && settings.placeholderBarWrap === 'stack');
   document.documentElement.style.setProperty(
     '--placeholder-width', (settings.placeholderBarWidth || 220) + 'px');
-  applyPlaceholderCollapsed();
+  applyPlaceholderCollapsed();   // also places the fill-in panel
   applyEditorAlign();
   renderProfileChip();
   applyToolbarButtons();
@@ -10563,11 +10561,14 @@ function fitToolbar() {
   // Then take back only what genuinely does not fit. Measured after a layout
   // read, one button at a time from the end, because the widths differ.
   let guard = TOOLBAR_BUTTONS.length + 1;
+  // Copy is what a prompt notepad is for, so it is the last button given up.
+  const copy = TOOLBAR_BUTTONS.find((b) => b.key === 'copy')?.el();
   while (guard-- > 0 && toolbarMainEl.scrollWidth > toolbarMainEl.clientWidth + 1) {
-    const last = toolbarMainEl.lastElementChild;
-    if (!last) break;
-    last.dataset.autoOverflow = '1';
-    toolbarOverflowPanelEl.insertBefore(last, toolbarOverflowPanelEl.firstChild);
+    const row = [...toolbarMainEl.children];
+    const victim = row.reverse().find((el) => el !== copy) || row[0];
+    if (!victim) break;
+    victim.dataset.autoOverflow = '1';
+    toolbarOverflowPanelEl.insertBefore(victim, toolbarOverflowPanelEl.firstChild);
   }
 
   toolbarOverflowPanelEl.classList.toggle('empty', toolbarOverflowPanelEl.children.length === 0);
@@ -10580,6 +10581,13 @@ function scheduleFitToolbar() {
   fitToolbarTimer = setTimeout(fitToolbar, 80);
 }
 window.addEventListener('resize', scheduleFitToolbar);
+// The tool buttons change shape with the window height (labels or icons), so
+// the height the fold animation works from has to be measured again.
+let railMeasureTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(railMeasureTimer);
+  railMeasureTimer = setTimeout(syncRailTools, 120);
+});
 // The theme cards change size with the window; their canvases have to be
 // re-measured or they stay at the old resolution and go soft.
 window.addEventListener('resize', () => { if (typeof resetMiniSizes === 'function') resetMiniSizes(); });
@@ -10701,9 +10709,33 @@ function buildToolbarChips() {
 // a note gains a placeholder.
 let phCollapseTimer = null;
 
+// The fill-in panel sits beside the text only while the text keeps a readable
+// width. In a narrow window the fields go above it instead; the saved position
+// is untouched, so widening the window puts the panel back on the side.
+const PH_MIN_TEXT = 280;
+function syncPlaceholderPlacement() {
+  const wantsRight = settings.placeholderBarPosition === 'right';
+  const width = editorBodyEl.clientWidth;   // 0 while another view is showing
+  const panel = settings.placeholderBarCollapsed ? 26 : (settings.placeholderBarWidth || 220);
+  const right = wantsRight && (width === 0 || width - panel >= PH_MIN_TEXT);
+  editorBodyEl.classList.toggle('bar-right', right);
+  placeholderBarEl.classList.toggle('pos-right', right);
+  placeholderBarEl.classList.toggle('ph-auto-top', wantsRight && !right);
+  placeholderBarEl.classList.toggle('wrap-stack', !wantsRight && settings.placeholderBarWrap === 'stack');
+}
+
+if (window.ResizeObserver) {
+  new ResizeObserver(() => {
+    const before = placeholderBarEl.classList.contains('pos-right');
+    syncPlaceholderPlacement();
+    if (before !== placeholderBarEl.classList.contains('pos-right')) applyPlaceholderCollapsed();
+  }).observe(editorBodyEl);
+}
+
 function applyPlaceholderCollapsed(animate) {
+  syncPlaceholderPlacement();
   const c = !!settings.placeholderBarCollapsed;
-  const side = settings.placeholderBarPosition === 'right';
+  const side = placeholderBarEl.classList.contains('pos-right');
   placeholderBarEl.classList.toggle('collapsed', c);
   editorBodyEl.classList.toggle('ph-collapsed', c);
   placeholderCollapseEl.classList.toggle('collapsed', c);
@@ -11740,9 +11772,18 @@ function setSettingsPane(id) {
   document.querySelectorAll('.set-tab').forEach((b) => {
     b.classList.toggle('active', b.dataset.pane === id);
   });
+  // In a narrow window the strip scrolls sideways; keep the open tab in sight.
+  document.querySelector('.set-tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const body = document.querySelector('.settings-body');
   if (body) body.scrollTop = 0;
 }
+
+// An ordinary mouse wheel moves the tab strip too — it has no scrollbar.
+if (settingsTabsEl) settingsTabsEl.addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  settingsTabsEl.scrollLeft += e.deltaY;
+  e.preventDefault();
+}, { passive: false });
 
 if (settingsTabsEl) settingsTabsEl.addEventListener('click', (e) => {
   const btn = e.target.closest('.set-tab');
@@ -11783,6 +11824,8 @@ function setLanguage(lang) {
   applyLanguage();
   syncSettingsUI();
   renderTabs();
+  updateCounts();              // these two build their text in code
+  updatePlaceholderPanel();
   saveSettingsNow();
 }
 
@@ -13145,28 +13188,19 @@ const CURRENT_VERSION = document.getElementById('aboutVersion').textContent.repl
 const WHATS_NEW =
   'What\'s new in v' + CURRENT_VERSION + ' ✨\n' +
   '\n' +
-  'Your notes, on every device you use.\n' +
+  'A tidier PromptPad that is easier to read.\n' +
   '\n' +
-  '── SIGN IN WITH GOOGLE ─────────────────\n' +
+  '── FIXED ─────────────────────────────\n' +
   '\n' +
-  '• Settings → Account → Sign in with Google. Notes, groups, templates,\n' +
-  '   blocks, Fast Save and the Prompt Lab then stay in step between your\n' +
-  '   devices, images and attachments included.\n' +
-  '• It all lives in a private, hidden folder in your own Google Drive that\n' +
-  '   only PromptPad can open. PromptPad has no server holding your notes, and\n' +
-  '   nobody needs an account anywhere else to sync.\n' +
-  '• Sync never blocks you. The app works fully offline and catches up when it\n' +
-  '   can. A note you are typing in is never overwritten: if two devices edit\n' +
-  '   the same note, the newer text stays and the other is kept as a copy.\n' +
-  '• Locked notes, passwords, tokens, AI keys and settings stay on each\n' +
-  '   device. They are not sent anywhere.\n' +
-  '• Sign out any time, or delete the cloud copy from the same page.\n' +
+  '• Small windows: the title bar no longer runs into itself, the editor keeps\n' +
+  '   its width and the note list stays in view.\n' +
+  '• Light themes: faint text and buttons are easier to read.\n' +
+  '• Persian: the English labels left in menus and settings are translated.\n' +
+  '• Settings: every tab, About included, fits on one row again.\n' +
   '\n' +
-  '── CHANGED ────────────────────────────\n' +
-  '\n' +
-  '• The Next and Next Light themes are gone. Anyone who was on Next is now\n' +
-  '   on Mono, and anyone on Next Light is on Paper; Settings → Theme has all\n' +
-  '   the others.\n' +
+  'Coming from 4.3 or older? Settings → Account → Sign in with Google keeps\n' +
+  'your notes in step across devices. Passwords, tokens and locked notes stay\n' +
+  'on each device.\n' +
   '\n' +
   'You can close this tab — it will not come back until the next update.\n' +
   '\n' +
@@ -13174,28 +13208,19 @@ const WHATS_NEW =
   '\n' +
   'تازه‌های نسخه‌ی ' + CURRENT_VERSION + ' ✨\n' +
   '\n' +
-  'یادداشت‌هایت، روی هر دستگاهی که داری.\n' +
+  'پرامپت‌پدِ مرتب‌تر و خواناتر.\n' +
   '\n' +
-  '── ورود با گوگل ──────────────────\n' +
+  '── درست شد ──────────────────────\n' +
   '\n' +
-  '• Settings ← Account ← Sign in with Google. بعد از آن یادداشت‌ها، گروه‌ها،\n' +
-  '   قالب‌ها، بلوک‌ها، ذخیره سریع و آزمایشگاه پرامپت بین دستگاه‌هایت هماهنگ\n' +
-  '   می‌مانند، همراه با تصویرها و پیوست‌ها.\n' +
-  '• همه‌چیز در یک پوشه‌ی خصوصی و پنهان در گوگل‌درایوِ خودت می‌ماند که فقط\n' +
-  '   پرامپت‌پد می‌تواند بازش کند. پرامپت‌پد سروری ندارد که یادداشت‌هایت را نگه\n' +
-  '   دارد و برای همگام‌سازی هم لازم نیست جای دیگری حساب بسازی.\n' +
-  '• همگام‌سازی هیچ‌وقت جلوی کارت را نمی‌گیرد. برنامه بدون اینترنت کامل کار\n' +
-  '   می‌کند و هر وقت شد عقب‌افتاده‌ها را می‌رساند. نوشته‌ای که داری تایپش می‌کنی\n' +
-  '   هرگز رونویسی نمی‌شود: اگر دو دستگاه یک یادداشت را ویرایش کنند، متن تازه‌تر\n' +
-  '   می‌ماند و آن یکی به‌صورت یک نسخه‌ی جدا نگه داشته می‌شود.\n' +
-  '• یادداشت‌های قفل‌شده، گذرواژه‌ها، توکن‌ها، کلیدهای هوش مصنوعی و تنظیمات روی\n' +
-  '   هر دستگاه می‌مانند و به هیچ‌جا فرستاده نمی‌شوند.\n' +
-  '• هر وقت خواستی خارج شو، یا نسخه‌ی ابری را از همان صفحه پاک کن.\n' +
+  '• پنجره‌ی کوچک: نوار عنوان دیگر روی خودش نمی‌افتد، ویرایشگر باریک نمی‌شود\n' +
+  '   و فهرست یادداشت‌ها دیده می‌شود.\n' +
+  '• تم‌های روشن: نوشته‌های کم‌رنگ و دکمه‌ها خواناتر شده‌اند.\n' +
+  '• فارسی: عبارت‌های انگلیسیِ باقی‌مانده در منوها و تنظیمات ترجمه شد.\n' +
+  '• تنظیمات: همه‌ی زبانه‌ها، از جمله «درباره»، دوباره در یک سطر جا می‌شوند.\n' +
   '\n' +
-  '── تغییر ────────────────────────\n' +
-  '\n' +
-  '• تم‌های Next و Next Light حذف شدند. هر کس روی Next بود حالا روی Mono است\n' +
-  '   و هر کس روی Next Light بود روی Paper؛ بقیه‌ی تم‌ها در Settings ← Theme هستند.\n' +
+  'از 4.3 یا قدیمی‌تر می‌آیی؟ از Settings ← Account با گوگل وارد شو تا\n' +
+  'یادداشت‌هایت بین دستگاه‌ها هماهنگ بماند. گذرواژه‌ها، توکن‌ها و یادداشت‌های\n' +
+  'قفل‌شده روی هر دستگاه می‌مانند.\n' +
   '\n' +
   'این تب را می‌توانی ببندی — تا آپدیت بعدی دیگر برنمی‌گردد.';
 
@@ -13220,7 +13245,10 @@ function maybeShowWhatsNew(hadSaved) {
     applyEditorAlign();
     // The pictures land a beat after the window settles, the same way every
     // other one-time thing in here does.
-    if (settings.whatsNewSeen !== CURRENT_VERSION) {
+    // ...but only when its cards are news to this person: a release with
+    // nothing new to show must not bring the previous one's pictures back.
+    const cardsVersion = (window.PP_WHATS_NEW && window.PP_WHATS_NEW.version) || '0';
+    if (cmpVersions(cardsVersion, settings.whatsNewSeen || '0') > 0) {
       setTimeout(openWhatsNewPopup, 900);
     }
   } else {
@@ -15673,7 +15701,7 @@ function labAddModal(item) {
 }
 
 async function labShare(item, btn) {
-  if (!window.DISCOVER_CONFIGURED || !settings.discoverEnabled) { await appAlert('Discover is turned off (enable it in Settings → Tabs).'); return; }
+  if (!window.DISCOVER_CONFIGURED || !settings.discoverEnabled) { await appAlert('Discover is turned off (enable it in Settings → Layout).'); return; }
   if (!dcClient || !dcSession) { await appAlert('Open the Discover tab and sign in, then share again.'); switchToDiscover(); return; }
   if (!dcProfile) { await appAlert('Loading your Discover profile — try again in a moment.'); return; }
   if (item.video && !await appConfirm('Video isn’t shared to Discover (too large). Share the prompt' +

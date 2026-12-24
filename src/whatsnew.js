@@ -15,11 +15,11 @@
         title: { en: 'Your notes on every device', fa: 'یادداشت‌هایت روی هر دستگاه' },
         body: {
           en: 'Settings → Account → Sign in with Google. Your notes then follow you between '
-            + 'devices through a private, hidden folder in your own Google Drive — PromptPad has '
-            + 'no server of its own, and nothing you type is ever overwritten by a sync. '
+            + 'devices through a private, hidden folder in your own Google Drive — the notes never '
+            + 'pass through a PromptPad server, and nothing you type is ever overwritten by a sync. '
             + 'Locked notes, passwords and tokens stay on each device.',
           fa: 'از Settings ← Account ← Sign in with Google. بعد از آن یادداشت‌هایت از طریق یک پوشه‌ی '
-            + 'خصوصی و پنهان در گوگل‌درایوِ خودت بین دستگاه‌هایت می‌آیند — پرامپت‌پد سرور خودش را ندارد '
+            + 'خصوصی و پنهان در گوگل‌درایوِ خودت بین دستگاه‌هایت می‌آیند، بی‌آنکه از سرورِ پرامپت‌پد رد شوند، '
             + 'و چیزی که تایپ می‌کنی هرگز با همگام‌سازی رونویسی نمی‌شود. '
             + 'یادداشت‌های قفل‌شده، گذرواژه‌ها و توکن‌ها روی هر دستگاه می‌مانند.'
         }

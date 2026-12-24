@@ -31,17 +31,21 @@ app.whenReady().then(async () => {
   // A window cannot be made as small as a 16px icon (Windows clamps it to
   // about 48x39), so the page stays large and only the corner is captured.
   win.setContentSize(1024, 1024);
+  // Drawn through a canvas rather than screenshotting the page: a window
+  // capture paints the clear corners around the plate white, and every icon
+  // made from it then shows four white corners on a dark taskbar.
+  await win.loadURL('data:text/html;charset=utf-8,<meta charset="utf-8">');
   for (const size of SIZES) {
-    const html = '<!doctype html><meta charset="utf-8">' +
-      '<style>html,body{margin:0;padding:0;background:transparent}' +
-      'svg{display:block;width:' + size + 'px;height:' + size + 'px}</style>' + SVG;
-    await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    await nap(180);
-    const img = await win.webContents.capturePage({ x: 0, y: 0, width: size, height: size });
+    const sized = SVG.replace('<svg ', '<svg width="' + size + '" height="' + size + '" ');
+    const url = await win.webContents.executeJavaScript(
+      'new Promise((res, rej) => { const img = new Image(); img.onerror = rej; img.onload = () => {' +
+      'const c = document.createElement("canvas"); c.width = c.height = ' + size + ';' +
+      'c.getContext("2d").drawImage(img, 0, 0, ' + size + ', ' + size + ');' +
+      'res(c.toDataURL("image/png")); }; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(' +
+      JSON.stringify(sized) + '); })');
     const file = path.join(OUT, 'icon-' + size + '.png');
-    fs.writeFileSync(file, img.toPNG());
-    const got = img.getSize();
-    console.log(size + 'px -> ' + got.width + 'x' + got.height);
+    fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
+    console.log(size + 'px');
   }
   console.log('wrote', OUT);
   app.quit();

@@ -655,6 +655,9 @@
     ink:      { label: 'Ink Free',  stack: '"Ink Free", "Bradley Hand", "Marker Felt", "Segoe Print", ' + FA + ', cursive' },
     script:   { label: 'Script',    stack: '"Segoe Script", "Snell Roundhand", "Apple Chancery", "Ink Free", ' + FA + ', cursive' }
   };
+  // The bundled Persian face leads every stack; its unicode-range keeps it to
+  // Persian, and without it a face with its own Arabic glyphs wins.
+  Object.keys(FONTS).forEach((k) => { FONTS[k].stack = '"PP Persian", ' + FONTS[k].stack; });
 
   // Write a theme's palette onto :root as CSS variables. Shared so the main
   // window and the quick-capture popup resolve a theme name identically.

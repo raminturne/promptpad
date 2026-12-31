@@ -73,6 +73,8 @@ const DEFAULT_SETTINGS = {
   theme: 'forest',
   font: 'cascadia',
   fontSize: 13.5,
+  mdWrapCode: true,            // Markdown view: code/prompt blocks wrap
+  mdTableAlign: 'full',        // Markdown view: full | center | right | left
   tabPosition: 'left',
   pinningEnabled: true,
   closeButtonEnabled: true,
@@ -1201,6 +1203,19 @@ function placeCaretEnd() {
 }
 
 // Auto-name a tab from its first non-empty line, else "Prompt N"
+// A first line as a name: the words without their Markdown. "# My prompts"
+// is called "My prompts", and a ``` fence or a --- rule is not a name at all.
+function plainTitle(line) {
+  const t = String(line || '').trim();
+  if (/^(```|~~~)/.test(t) || /^([-*_])(\s*\1){2,}$/.test(t)) return '';
+  return t
+    .replace(/!\[(img|video|voice)\]\(ppimg:\/\/[^)]*\)/g, '')
+    .replace(/^(?:#{1,6}\s+|>\s*|[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,3}[.)]\s+)/, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__|~~|==|`)/g, '')
+    .trim();
+}
+
 function autoName(tab, index) {
   if (tab.custom && tab.name) return tab.name;
   // A locked note auto-named from its first line would print the very text the
@@ -1209,7 +1224,7 @@ function autoName(tab, index) {
   if (tab.locked) return tr('lock.tabName', 'Locked note');
   const firstLine = (tab.content || '')
     .split('\n')
-    .map((l) => l.trim())
+    .map(plainTitle)
     .find((l) => l.length > 0);
   if (firstLine) {
     return firstLine.length > 30 ? firstLine.slice(0, 30) + '…' : firstLine;
@@ -1279,6 +1294,7 @@ function fillPlaceholder(token, value) {
   if (t.undoStack.length > UNDO_LIMIT) t.undoStack.shift();
   t.redoStack = [];
   setEditorText(t.content);
+  if (mdOn()) renderMdPreview();
   updateCounts();
   scheduleSave();
   updatePlaceholderPanel();
@@ -1359,6 +1375,7 @@ function buildPlaceholderField(token) {
     const val = input.value;
     const preview = val ? _previewBase.split(token).join(val) : _previewBase;
     setEditorText(preview);
+    if (mdOn()) renderMdPreview(preview); // the value shows in either view
   };
   const endPreview = (restore) => {
     if (_previewToken !== token) return;
@@ -1366,7 +1383,7 @@ function buildPlaceholderField(token) {
     _previewBase  = null;
     if (restore) {
       const t = activeTab();
-      if (t) setEditorText(t.content);
+      if (t) { setEditorText(t.content); if (mdOn()) renderMdPreview(); }
     }
   };
 
@@ -1375,7 +1392,7 @@ function buildPlaceholderField(token) {
     endPreview(false); // fillPlaceholder will setEditorText with final content
     if (!val) {
       const t = activeTab();
-      if (t) setEditorText(t.content);
+      if (t) { setEditorText(t.content); if (mdOn()) renderMdPreview(); }
       return;
     }
     fillPlaceholder(token, val);
@@ -1480,6 +1497,7 @@ function updateFastSaveBtn() {
   fastSaveBtn.innerHTML = '';
   const icon = document.createElement('span'); icon.innerHTML = FS_ICON; fastSaveBtn.appendChild(icon);
   const nameEl = document.createElement('span'); nameEl.className = 'rail-tab-name'; nameEl.textContent = fsLabel();
+  nameEl.dir = 'auto'; // so a Persian label is cut at its end, not its start
   fastSaveBtn.appendChild(nameEl);
   fastSaveBtn._nameEl = nameEl;
   const c = fsMessages().length;
@@ -1496,6 +1514,7 @@ function updateAiChatBtn() {
   aiChatBtn.innerHTML = '';
   const icon = document.createElement('span'); icon.innerHTML = AI_ICON; aiChatBtn.appendChild(icon);
   const nameEl = document.createElement('span'); nameEl.className = 'rail-tab-name'; nameEl.textContent = tr('rail.aiChat', 'AI Chat');
+  nameEl.dir = 'auto';
   aiChatBtn.appendChild(nameEl);
   const c = aiMessages().length;
   if (c) { const b = document.createElement('span'); b.className = 'fs-tab-count'; b.textContent = c; aiChatBtn.appendChild(b); }
@@ -3506,8 +3525,11 @@ function renderAiMessages() {
     if (!aiShownMsgIds.has(m.id)) { row.classList.add('ai-msg-new'); aiShownMsgIds.add(m.id); }
     const body = document.createElement('div');
     body.className = 'ai-msg-text';
-    body.textContent = m.text;
-    body.setAttribute('dir', detectDir(m.text));
+    // replies arrive as Markdown, so they are shown the way the preview shows it
+    // A reply takes its side block by block: one Persian line at the end must
+    // not turn an English answer, code and all, to the right.
+    if (m.role === 'assistant') renderChatMarkdown(body, m.text);
+    else { body.textContent = m.text; body.setAttribute('dir', detectDir(m.text)); }
     row.appendChild(body);
     const time = document.createElement('span');
     time.className = 'ai-msg-time';
@@ -3517,6 +3539,26 @@ function renderAiMessages() {
   });
   aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
 }
+
+function renderChatMarkdown(body, text) {
+  body.classList.add('md-preview', 'md-chat');
+  const opts = mdOptions();
+  opts.ai = false;
+  opts.ph = false;
+  body.innerHTML = window.renderMarkdown(text, opts);
+  // a reply is read and copied, not edited
+  body.querySelectorAll('.md-code-wrap, .md-code-edit, .md-table-delcol, .md-table-ctlcell, .md-table-addrow-row')
+    .forEach((el) => el.remove());
+  body.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+  applyBlockDirs(body, null, text);
+}
+
+aiMessagesEl.addEventListener('click', (e) => {
+  const t = e.target;
+  if (!(t instanceof Element) || handleCodeBlockClick(t)) return;
+  const link = t.closest('.md-link');
+  if (link && /^https?:\/\//i.test(link.dataset.href || '')) window.api.openExternal(link.dataset.href);
+});
 
 let aiSending = false;
 
@@ -6878,22 +6920,35 @@ function tableEditRow(tableEl, row, action) {
 // to the note. Escapes a literal "|" the user typed so it round-trips as one
 // cell rather than splitting into two on the next parse; a pasted newline is
 // folded to a space since a table row is exactly one source line.
-function commitTableCellEdit(textEl) {
+// Where a cell lives in the note: its row's source line and the cells on it.
+function tableCellSlot(textEl) {
   const cellEl = textEl.closest('th, td');
-  const table = textEl.closest('table');
-  const ctx = tableLineRange(table);
-  if (!ctx || !cellEl) return;
-  const { t, lines, start, end } = ctx;
+  const ctx = tableLineRange(textEl.closest('table'));
+  if (!ctx || !cellEl) return null;
   const col = Number(cellEl.dataset.col);
-  const isHeader = cellEl.tagName === 'TH';
   const tr = cellEl.closest('tr');
-  const lineIdx = isHeader ? start : start + 2 + Number(tr && tr.dataset.row);
-  if (!(lineIdx >= start && lineIdx <= end)) return;
-  const cells = splitTableRow(lines[lineIdx]);
-  if (!(col >= 0 && col < cells.length)) return;
-  const newText = textEl.textContent.replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
-  if (cells[col].trim() === newText.trim()) return; // no real change — skip a no-op undo step
-  cells[col] = newText;
+  const lineIdx = cellEl.tagName === 'TH' ? ctx.start : ctx.start + 2 + Number(tr && tr.dataset.row);
+  if (!(col >= 0 && lineIdx >= ctx.start && lineIdx <= ctx.end)) return null;
+  const cells = splitTableRow(ctx.lines[lineIdx]);
+  // a short row still has this column on screen; give it one in the note too
+  while (cells.length <= col) cells.push('');
+  return Object.assign({ cellEl, lineIdx, col, cells }, ctx);
+}
+
+const cellSource = (slot) => slot.cells[slot.col].trim().replace(/\\\|/g, '|');
+
+function commitTableCellEdit(textEl) {
+  const slot = tableCellSlot(textEl);
+  // without the source noted on the way in there is nothing safe to compare to
+  if (!slot || textEl.dataset.source === undefined) return;
+  const { t, lines, lineIdx, col, cells } = slot;
+  const before = textEl.dataset.source;
+  const text = textEl.textContent.replace(/[\r\n]+/g, ' ').trim();
+  delete textEl.dataset.source;
+  // back to the formatted look, changed or not
+  textEl.innerHTML = window.renderMarkdownInline(text, { ph: settings.placeholdersEnabled !== false });
+  if (text === before) return; // no real change — skip a no-op undo step
+  cells[col] = text.replace(/\|/g, '\\|');
   const newLine = joinTableRow(cells);
   if (newLine === lines[lineIdx]) return;
   const prev = t.content;
@@ -6912,6 +6967,37 @@ function commitTableCellEdit(textEl) {
   // anything like a **bold** marker typed here that wants re-rendering.
 }
 
+function caretToEnd(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+// Going into a cell shows its Markdown: a bold or `code` cell is edited as
+// written, instead of being saved back as the plain words it looked like.
+mdPreviewEl.addEventListener('focusin', (e) => {
+  const cell = e.target;
+  if (!(cell instanceof Element) || !cell.matches('.md-table-celltext')) return;
+  const slot = tableCellSlot(cell);
+  if (!slot) return;
+  cell.dataset.source = cellSource(slot);
+  if (cell.textContent !== cell.dataset.source) {
+    cell.textContent = cell.dataset.source;
+    caretToEnd(cell);
+  }
+});
+
+// the side the typing runs follows what is being typed
+mdPreviewEl.addEventListener('input', (e) => {
+  const cell = e.target;
+  if (!(cell instanceof Element) || !cell.matches('.md-table-celltext')) return;
+  const td = cell.closest('th, td');
+  td.setAttribute('dir', lineDirFor(cell.textContent, td.closest('table').getAttribute('dir') || 'ltr'));
+});
+
 // blur doesn't bubble, so this needs the capture phase to reach mdPreviewEl.
 mdPreviewEl.addEventListener('blur', (e) => {
   const cell = e.target;
@@ -6924,13 +7010,54 @@ mdPreviewEl.addEventListener('blur', (e) => {
 // one source line, and every other line-oriented control in this app (Tab,
 // list continuation) already treats Enter as "done", not "newline".
 mdPreviewEl.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
   const cell = e.target;
   if (cell instanceof Element && cell.matches('.md-table-celltext')) {
     e.preventDefault();
+    // Escape puts the cell back as it was, and stays in the Markdown view
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      if (cell.dataset.source !== undefined) cell.textContent = cell.dataset.source;
+    }
     cell.blur();
   }
 });
+
+// The text of a fenced block as written: one row per line.
+function codeBlockText(block) {
+  return [...block.querySelectorAll('.md-cl')].map((l) => l.textContent).join('\n');
+}
+
+// Copy on a block, in the preview and in AI Chat. True when it took the click.
+function handleCodeBlockClick(target) {
+  const btn = target.closest('.md-code-copy');
+  if (!btn) return false;
+  const label = btn.querySelector('.md-code-copy-label');
+  navigator.clipboard.writeText(codeBlockText(btn.closest('.md-codeblock'))).then(() => {
+    btn.classList.add('copied');
+    if (label && !label.dataset.word) label.dataset.word = label.textContent;
+    if (label) label.textContent = label.dataset.done;
+    clearTimeout(btn._copiedTimer);
+    btn._copiedTimer = setTimeout(() => {
+      btn.classList.remove('copied');
+      if (label) label.textContent = label.dataset.word;
+    }, 1400);
+  }).catch((err) => console.error('copy code failed', err));
+  return true;
+}
+
+// A blank clicked in the preview puts the cursor in its field.
+function focusBlankField(token) {
+  const row = [...placeholderFieldsEl.children].find((r) => r.dataset.token === token);
+  if (!row) return;
+  if (settings.placeholderBarCollapsed) {
+    settings.placeholderBarCollapsed = false;
+    applyPlaceholderCollapsed(true);
+    saveSettingsNow();
+  }
+  const field = row.querySelector('input, select');
+  if (field) { field.focus(); row.scrollIntoView({ block: 'nearest' }); }
+}
 
 mdPreviewEl.addEventListener('click', (e) => {
   const t = e.target;
@@ -6943,38 +7070,55 @@ mdPreviewEl.addEventListener('click', (e) => {
   if (delRow) { tableEditRow(delRow.closest('table'), Number(delRow.dataset.row), 'delete'); return; }
   const addRow = t.closest('.md-table-addrow');
   if (addRow) { tableEditRow(addRow.closest('table'), null, 'add'); return; }
-  const copyCodeBtn = t.closest('.md-code-copy');
-  if (copyCodeBtn) {
-    const codeEl = copyCodeBtn.closest('.md-codeblock').querySelector('code');
-    if (codeEl) {
-      navigator.clipboard.writeText(codeEl.textContent).then(() => {
-        copyCodeBtn.classList.add('copied');
-        setTimeout(() => copyCodeBtn.classList.remove('copied'), 900);
-      }).catch((err) => console.error('copy code failed', err));
-    }
+  if (t.closest('.md-table-move')) {
+    const places = ['full', 'center', 'right', 'left'];
+    settings.mdTableAlign = places[(places.indexOf(settings.mdTableAlign || 'full') + 1) % places.length];
+    saveSettingsNow();
+    renderMdPreview();
     return;
   }
+  // anywhere in a cell is a way into it, not only the words already there
+  const cellBox = t.closest('td, th');
+  if (cellBox && !t.closest('.md-table-celltext, button')) {
+    const editor = cellBox.querySelector(':scope > .md-table-celltext');
+    if (editor) { editor.focus(); caretToEnd(editor); return; }
+  }
+  if (handleCodeBlockClick(t)) return;
+  const wrapBtn = t.closest('.md-code-wrap');
+  if (wrapBtn) {
+    settings.mdWrapCode = settings.mdWrapCode === false;
+    mdPreviewEl.classList.toggle('md-nowrap', !settings.mdWrapCode);
+    mdPreviewEl.querySelectorAll('.md-code-wrap').forEach((b) => b.classList.toggle('on', settings.mdWrapCode));
+    saveSettingsNow();
+    return;
+  }
+  const editBtn = t.closest('.md-code-edit');
+  if (editBtn) { beginMdBlockEdit(editBtn.closest('.md-codeblock')); return; }
+  const blank = t.closest('.md-ph');
+  // inside a table cell the click is for editing the cell
+  if (blank && !blank.closest('[contenteditable]')) { focusBlankField(blank.textContent); return; }
   const improveCodeBtn = t.closest('.md-code-improve');
   if (improveCodeBtn) {
     markFeatureSeen('improve');
     const block = improveCodeBtn.closest('.md-codeblock');
-    const codeEl = block && block.querySelector('code');
-    const startLine = block ? Number(block.dataset.line) : NaN;
-    const endLine = block ? Number(block.dataset.endLine) : NaN;
+    const start = block ? Number(block.dataset.bodyStart) : NaN;
+    const end = block ? Number(block.dataset.bodyEnd) : NaN;
     const tab = activeTab();
-    if (codeEl && tab && Number.isFinite(startLine) && Number.isFinite(endLine)) {
+    if (block && tab && Number.isFinite(start) && Number.isFinite(end)) {
       const tabId = tab.id;
-      runImprove(improveCodeBtn, codeEl.textContent, (improved) => {
+      const indent = ' '.repeat(Number(block.dataset.indent) || 0);
+      runImprove(improveCodeBtn, codeBlockText(block), (improved) => {
         if (!activeTab() || activeTab().id !== tabId) return;
         const prev = tab.content;
         const lines = prev.split('\n');
-        if (endLine > lines.length) return; // content changed underneath us — skip
-        lines.splice(startLine + 1, endLine - (startLine + 1), ...improved.split('\n'));
+        if (end > lines.length) return; // content changed underneath us — skip
+        lines.splice(start, end - start, ...improved.split('\n').map((l) => indent + l));
         tab.content = lines.join('\n');
         noteEditForUndo(tab, prev);
         setEditorText(tab.content); // same reason as the block editor above
         renderMdPreview();
         updateCounts();
+        updatePlaceholderPanel();
         scheduleSave();
       });
     }
@@ -8032,7 +8176,9 @@ function exportRenderPayload(content) {
   const t = activeTab();
   const forced = t && (t.dir === 'rtl' || t.dir === 'ltr') ? t.dir : null;
   const holder = document.createElement('div');
-  holder.innerHTML = window.renderMarkdown(content, { ai: false });
+  const opts = mdOptions();
+  opts.ai = false;
+  holder.innerHTML = window.renderMarkdown(content, opts);
   // Same per-block direction pass the preview does — without it an exported
   // Persian note comes out left-aligned with its list markers on the wrong side.
   applyBlockDirs(holder, forced, content);
@@ -8040,7 +8186,7 @@ function exportRenderPayload(content) {
   // covers a table's +/- rail (the delete button riding inside each header
   // cell, the whole extra add-column/delete-row cells, and the add-row row).
   holder.querySelectorAll(
-    '.md-code-copy, .md-code-improve, ' +
+    '.md-code-actions, .md-code-meta, ' +
     '.md-table-delcol, .md-table-ctlcell, .md-table-addrow-row'
   ).forEach((b) => b.remove());
   // Table cells are contenteditable in the live preview so you can click and
@@ -8984,6 +9130,7 @@ function applyPhPreset(preset) {
   if (t.undoStack.length > UNDO_LIMIT) t.undoStack.shift();
   t.redoStack = [];
   setEditorText(t.content);
+  if (mdOn()) renderMdPreview();
   updateCounts();
   scheduleSave();
   updatePlaceholderPanel();
@@ -10274,10 +10421,17 @@ function applyFont(id) {
   if (themeFontRow) themeFontRow.classList.toggle('hidden', !themed);
   if (toggleThemeFontEl) toggleThemeFontEl.checked = settings.themeFont !== false;
   if (fontRow) fontRow.classList.toggle('disabled', !!useThemeFont);
+  // a theme's own typeface also dresses the Markdown view, which otherwise
+  // reads in --read-font
+  const root = document.documentElement.style;
   if (useThemeFont) {
-    document.documentElement.style.setProperty('--font', themed);
+    root.setProperty('--font', '"PP Persian", ' + themed);
+    root.setProperty('--md-font', '"PP Persian", ' + themed);
+    root.setProperty('--md-code-font', '"PP Persian", ' + themed);
     return;
   }
+  root.removeProperty('--md-font');
+  root.removeProperty('--md-code-font');
   const f = FONTS[id] || FONTS.cascadia;
   document.documentElement.style.setProperty('--font', f.stack);
 }
@@ -12616,6 +12770,8 @@ const _findHL = CSS.highlights ? (() => { const h = new Highlight(); CSS.highlig
 const _curHL = CSS.highlights ? (() => { const h = new Highlight(); CSS.highlights.set('find-current', h); return h; })() : null;
 
 function openFind(withReplace = false) {
+  // replacing edits the source text, so it is done in the editor
+  if (withReplace && mdOn() && !fsActive()) setMdPreview(false);
   findBarEl.classList.remove('hidden', 'closing');
   replaceRowEl.classList.toggle('hidden', !withReplace);
   const sel = window.getSelection();
@@ -12634,7 +12790,7 @@ function closeFind() {
   findMatches = [];
   findResultsEl.classList.add('hidden');
   findResultsEl.innerHTML = '';
-  editorEl.focus();
+  (mdOn() ? mdPreviewEl : editorEl).focus();
 }
 
 function clearFindHL() {
@@ -12687,7 +12843,29 @@ function makeRange(posMap, pos, len) {
   return r;
 }
 
-function runFind() {
+// The same index over the rendered note: its words only, not block headers or
+// table buttons. A break between blocks keeps a match from running across two.
+function buildPreviewPosMap() {
+  const map = [];
+  let text = '';
+  let last = null;
+  const walker = document.createTreeWalker(mdPreviewEl, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const n = walker.currentNode;
+    const el = n.parentElement;
+    if (!el || el.closest('.md-code-head, button, textarea, .md-edit-hint')) continue;
+    const block = el.closest('.md-cl, p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote');
+    if (last && block !== last) { map.push(null); text += '\n'; }
+    last = block;
+    const value = n.textContent;
+    text += value;
+    for (let i = 0; i < value.length; i++) map.push({ n, i });
+  }
+  return { map, text };
+}
+
+// `scroll` false re-marks after a repaint without moving the reader.
+function runFind(scroll = true) {
   clearFindHL();
   findMatches = [];
   const q = findInputEl.value;
@@ -12695,7 +12873,9 @@ function runFind() {
   renderFindResults(q);
   if (!q) { findCountEl.textContent = ''; return; }
 
-  const { map: posMap, text: fullText } = buildPosMap();
+  // in the Markdown view the editor is hidden: search what is on screen
+  const inPreview = mdOn() && !fsActive();
+  const { map: posMap, text: fullText } = inPreview ? buildPreviewPosMap() : buildPosMap();
   const lower = fullText.toLowerCase();
   const qLower = q.toLowerCase();
   let p = 0;
@@ -12725,12 +12905,12 @@ function runFind() {
   }
 
   const curRange = makeRange(posMap, findMatches[findIdx], q.length);
-  if (curRange) {
+  if (curRange && scroll) {
     try {
       const rect = curRange.getBoundingClientRect();
-      const eRect = editorEl.getBoundingClientRect();
-      if (rect.bottom > eRect.bottom || rect.top < eRect.top) {
-        curRange.startContainer.parentElement?.scrollIntoView({ block: 'nearest' });
+      const view = (inPreview ? mdPreviewEl : editorEl).getBoundingClientRect();
+      if (rect.bottom > view.bottom || rect.top < view.top) {
+        curRange.startContainer.parentElement?.scrollIntoView({ block: inPreview ? 'center' : 'nearest' });
       }
     } catch {}
   }
@@ -12752,13 +12932,30 @@ function mdOn() {
   return !!(t && t.md);
 }
 
-function renderMdPreview() {
+// What the renderer needs to know about this window.
+function mdOptions() {
+  return {
+    ai: aiOn(),
+    ph: settings.placeholdersEnabled !== false,
+    wrap: settings.mdWrapCode !== false,
+    tableAlign: settings.mdTableAlign,
+    t: tr,
+    uiDir: uiDefaultDir()
+  };
+}
+
+// `override` draws a value still being typed into the fill bar.
+function renderMdPreview(override) {
   const t = activeTab();
   // Re-rendering replaces the whole subtree, which resets the scroll to the
   // top. Put the reader back where they were — otherwise every AI action or
   // block edit throws them to the first line of a long note.
   const keepScroll = mdPreviewEl.scrollTop;
-  mdPreviewEl.innerHTML = window.renderMarkdown(t ? t.content : '', { ai: aiOn() });
+  const content = typeof override === 'string' ? override : (t ? t.content : '');
+  const opts = mdOptions();
+  opts.dir = lineDirFor(content, uiDefaultDir());
+  mdPreviewEl.innerHTML = window.renderMarkdown(content, opts);
+  mdPreviewEl.classList.toggle('md-nowrap', !opts.wrap);
   // Mirror updateLineDirs()'s `forced` rule: a manual per-tab direction wins over
   // per-block auto-detection, exactly as it does in the raw editor. The dir on the
   // container matters too — list bullets and the blockquote bar take their side
@@ -12772,17 +12969,20 @@ function renderMdPreview() {
   // dir here an auto-detected Persian list inherited ltr from <html> and drew
   // its numbers on the left of right-aligned text — the "1. / 2. breaks in
   // markdown mode" bug.
-  applyBlockDirs(mdPreviewEl, forced, t ? t.content : '');
+  applyBlockDirs(mdPreviewEl, forced, content);
   if (keepScroll) mdPreviewEl.scrollTop = keepScroll;
+  // highlights died with the old nodes
+  if (!findBarEl.classList.contains('hidden') && findInputEl.value) runFind(false);
 }
 
 // Per-block direction for rendered markdown. Same carry rule as the editor: a
 // block with no letters of its own (a lone number, a divider, a code caption)
 // takes the direction of the block above it rather than defaulting to ltr.
-const MD_DIR_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, ul, ol, dl, dt, dd, table, th, td';
+const MD_DIR_SEL = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, ul, ol, dl, dt, dd, ' +
+  '.md-table-wrap, table, th, td';
 function applyBlockDirs(root, forced, content) {
   if (forced) {
-    root.querySelectorAll(MD_DIR_SEL).forEach((el) => el.setAttribute('dir', forced));
+    root.querySelectorAll(MD_DIR_SEL + ', .md-cl').forEach((el) => el.setAttribute('dir', forced));
     return;
   }
   let carry = lineDirFor(content || '', uiDefaultDir());
@@ -12811,6 +13011,7 @@ function setMdPreview(on) {
   // the "can't scroll the preview from the keyboard" bug.
   if (on) mdPreviewEl.focus();
   else editorEl.focus();
+  if (!findBarEl.classList.contains('hidden') && findInputEl.value) runFind(false);
   scheduleSave();
 }
 
@@ -12871,9 +13072,19 @@ function commitMdBlockEdit(cancel) {
 function beginMdBlockEdit(el) {
   const t = activeTab();
   if (!t || el.dataset.line === undefined) return;
-  commitMdBlockEdit();
-  const start = Number(el.dataset.line);
-  const end = Number(el.dataset.endLine === undefined ? el.dataset.line : el.dataset.endLine);
+  let start = Number(el.dataset.line);
+  let end = Number(el.dataset.endLine === undefined ? el.dataset.line : el.dataset.endLine);
+  // A block already open is saved first. That repaints the view, so find the
+  // one asked for again — moved if the saved block above it grew or shrank.
+  if (mdEditEl) {
+    const openStart = Number(mdEditEl.dataset.line);
+    const before = t.content.split('\n').length;
+    commitMdBlockEdit();
+    const moved = t.content.split('\n').length - before;
+    if (openStart < start) { start += moved; end += moved; }
+    el = mdPreviewEl.querySelector('[data-line="' + start + '"][data-end-line="' + end + '"]');
+    if (!el) return;
+  }
   const lines = t.content.split('\n');
   if (!(end < lines.length)) return;
   const src = lines.slice(start, end + 1).join('\n');
@@ -12887,7 +13098,13 @@ function beginMdBlockEdit(el) {
   ta.dataset.tabId = t.id;
   ta.setAttribute('dir', detectDir(src));
   ta.spellcheck = false;
+  if (el.classList.contains('md-codeblock')) ta.classList.add('is-code');
+  const hint = document.createElement('div');
+  hint.className = 'md-edit-hint';
+  hint.dir = uiDefaultDir();
+  hint.textContent = tr('md.editHint', 'Ctrl+Enter saves · Esc cancels');
   el.replaceWith(ta);
+  ta.after(hint);
   mdEditEl = ta;
   mdAutoGrow(ta);
   ta.focus();
@@ -12905,6 +13122,12 @@ function beginMdBlockEdit(el) {
   });
 }
 
+// With a block open for editing, pressing another block's button must not blur
+// (and so repaint) the view before the click lands on it.
+mdPreviewEl.addEventListener('mousedown', (e) => {
+  if (mdEditEl && e.target instanceof Element && e.target.closest('.md-code-btn')) e.preventDefault();
+});
+
 mdPreviewEl.addEventListener('dblclick', (e) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
@@ -12912,7 +13135,7 @@ mdPreviewEl.addEventListener('dblclick', (e) => {
   // these already have their own click behaviour — a table's cells are
   // directly editable now, so double-clicking one to select a word must not
   // swap the whole table for the raw-markdown textarea underneath it.
-  if (target.closest('.md-code-copy, .md-code-improve, .md-img, .md-link, .md-todo-box, ' +
+  if (target.closest('.md-code-head, .md-ph, .md-img, .md-link, .md-todo-box, ' +
     '.md-table-delcol, .md-table-addcol, .md-table-delrow, .md-table-addrow, table')) return;
   const block = target.closest('[data-line]');
   if (!block || !mdPreviewEl.contains(block)) return;
@@ -13109,6 +13332,7 @@ function renderFindResults(q) {
 }
 
 function doReplaceOne() {
+  if (mdOn()) { setMdPreview(false); runFind(); return; }
   if (!findMatches.length) return;
   const t = activeTab();
   if (!t) return;
@@ -13137,6 +13361,7 @@ function doReplaceOne() {
 }
 
 function doReplaceAll() {
+  if (mdOn()) { setMdPreview(false); runFind(); return; }
   if (!findMatches.length) return;
   const t = activeTab();
   if (!t) return;
@@ -13188,19 +13413,28 @@ const CURRENT_VERSION = document.getElementById('aboutVersion').textContent.repl
 const WHATS_NEW =
   'What\'s new in v' + CURRENT_VERSION + ' ✨\n' +
   '\n' +
-  'A tidier PromptPad that is easier to read.\n' +
+  'Your prompts, easy to read.\n' +
+  '\n' +
+  '── MARKDOWN VIEW ─────────────────────\n' +
+  '\n' +
+  '• Code blocks are now prompt cards: long lines wrap, with no sideways\n' +
+  '   scrolling. Each card has Copy, Edit, Improve and a wrap switch, and\n' +
+  '   its bar stays in view while you scroll.\n' +
+  '• Fill-in blanks are highlighted; click one to fill it.\n' +
+  '• A reading font for the text, and Persian in Vazirmatn across the app.\n' +
+  '• Tables: click anywhere in a cell to type, Esc to undo. The button under\n' +
+  '   a table moves it: full width, center, right or left.\n' +
+  '• AI Chat replies are formatted too.\n' +
   '\n' +
   '── FIXED ─────────────────────────────\n' +
   '\n' +
-  '• Small windows: the title bar no longer runs into itself, the editor keeps\n' +
-  '   its width and the note list stays in view.\n' +
-  '• Light themes: faint text and buttons are easier to read.\n' +
-  '• Persian: the English labels left in menus and settings are translated.\n' +
-  '• Settings: every tab, About included, fits on one row again.\n' +
+  '• Find (Ctrl+F) works in the Markdown view.\n' +
+  '• Filling a blank updates the view straight away.\n' +
+  '• Clicking into a bold table cell no longer removes the bold.\n' +
+  '• Note names no longer start with # marks.\n' +
   '\n' +
   'Coming from 4.3 or older? Settings → Account → Sign in with Google keeps\n' +
-  'your notes in step across devices. Passwords, tokens and locked notes stay\n' +
-  'on each device.\n' +
+  'your notes in step across devices.\n' +
   '\n' +
   'You can close this tab — it will not come back until the next update.\n' +
   '\n' +
@@ -13208,19 +13442,28 @@ const WHATS_NEW =
   '\n' +
   'تازه‌های نسخه‌ی ' + CURRENT_VERSION + ' ✨\n' +
   '\n' +
-  'پرامپت‌پدِ مرتب‌تر و خواناتر.\n' +
+  'پرامپت‌هایت، خوانا و مرتب.\n' +
+  '\n' +
+  '── نمای مارک‌داون ────────────────\n' +
+  '\n' +
+  '• بلوک‌های کد حالا کارتِ پرامپت‌اند: سطرهای بلند می‌شکنند و دیگر اسکرول\n' +
+  '   افقی نیست. هر کارت دکمه‌ی کپی، ویرایش، بهبود و شکستن سطر دارد و نوارش\n' +
+  '   هنگام اسکرول همان بالا می‌ماند.\n' +
+  '• جای‌خالی‌ها رنگی‌اند؛ رویشان کلیک کن تا پرشان کنی.\n' +
+  '• متن با فونتِ خواندنی، و فارسی در کلِ برنامه با فونت وزیرمتن.\n' +
+  '• جدول: هر جای خانه کلیک کن و بنویس، Esc برمی‌گرداند. دکمه‌ی زیر جدول\n' +
+  '   جایش را عوض می‌کند: تمام‌عرض، وسط، راست یا چپ.\n' +
+  '• جواب‌های چتِ هوش مصنوعی هم مرتب نشان داده می‌شوند.\n' +
   '\n' +
   '── درست شد ──────────────────────\n' +
   '\n' +
-  '• پنجره‌ی کوچک: نوار عنوان دیگر روی خودش نمی‌افتد، ویرایشگر باریک نمی‌شود\n' +
-  '   و فهرست یادداشت‌ها دیده می‌شود.\n' +
-  '• تم‌های روشن: نوشته‌های کم‌رنگ و دکمه‌ها خواناتر شده‌اند.\n' +
-  '• فارسی: عبارت‌های انگلیسیِ باقی‌مانده در منوها و تنظیمات ترجمه شد.\n' +
-  '• تنظیمات: همه‌ی زبانه‌ها، از جمله «درباره»، دوباره در یک سطر جا می‌شوند.\n' +
+  '• جست‌وجو (Ctrl+F) در نمای مارک‌داون کار می‌کند.\n' +
+  '• پر کردنِ جای‌خالی بلافاصله در نما دیده می‌شود.\n' +
+  '• کلیک در خانه‌ی پررنگِ جدول دیگر پررنگی را پاک نمی‌کند.\n' +
+  '• نامِ یادداشت‌ها دیگر با علامت # شروع نمی‌شود.\n' +
   '\n' +
   'از 4.3 یا قدیمی‌تر می‌آیی؟ از Settings ← Account با گوگل وارد شو تا\n' +
-  'یادداشت‌هایت بین دستگاه‌ها هماهنگ بماند. گذرواژه‌ها، توکن‌ها و یادداشت‌های\n' +
-  'قفل‌شده روی هر دستگاه می‌مانند.\n' +
+  'یادداشت‌هایت بین دستگاه‌ها هماهنگ بماند.\n' +
   '\n' +
   'این تب را می‌توانی ببندی — تا آپدیت بعدی دیگر برنمی‌گردد.';
 

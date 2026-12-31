@@ -136,7 +136,10 @@
       .replace(/(^|[^~])~([^~\s][^~\n]*?)~(?!~)/g, '$1<sub>$2</sub>')
       .replace(/\^([^\s^][^^\n]*?)\^/g, '<sup>$1</sup>');
 
-    // 9. splice the untouchables back in
+    // 9. fill-in blanks stand out, as they do in the editor
+    if (opts && opts.ph) s = markPlaceholders(s);
+
+    // 10. splice the untouchables back in
     return s.replace(PH_RE, (_m, i) => store[Number(i)]);
   }
 
@@ -186,14 +189,127 @@
     return cells;
   }
 
-  // opts.ai — when false, the "Improve this prompt" button is left out of code
-  // blocks entirely (the master AI switch in Settings).
+  // ---- Fill-in blanks ----------------------------------------------------
+  // [topic] and {name}, not links, checkboxes or anything wrapping markup.
+  const PH_TOKEN_RE = /\[(?![ x]\])[^\[\]<>\r\n]{1,80}\](?!\()|\{[^{}<>\r\n]{1,80}\}/g;
+  function markPlaceholders(html) {
+    return html.replace(PH_TOKEN_RE, '<span class="md-ph">$&</span>');
+  }
+
+  // ---- Fences ------------------------------------------------------------
+  // ``` or ~~~, three or more; a block closes on the same mark at least as
+  // long, so a prompt that itself contains ``` can be wrapped in ````.
+  const FENCE_RE = /^(\s*)(`{3,}|~{3,})(.*)$/;
+  function openFence(line) {
+    const m = FENCE_RE.exec(line);
+    if (!m || (m[2][0] === '`' && m[3].indexOf('`') !== -1)) return null; // ```x``` is inline
+    return { indent: m[1].length, mark: m[2], info: m[3].trim() };
+  }
+  function closesFence(line, fence) {
+    const m = FENCE_RE.exec(line);
+    return !!(m && m[2][0] === fence.mark[0] && m[2].length >= fence.mark.length && !m[3].trim());
+  }
+
+  // ---- Code blocks -------------------------------------------------------
+  // Here a fenced block is most often a PROMPT, so it is laid out to be read:
+  // lines wrap, each line takes its own direction, list items and indented
+  // lines keep their indent when they wrap, and the blanks stand out.
+  const RTL_LETTERS = /[\u0590-\u05FF\u0620-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FF\u0750-\u077F\u08A0-\u08C9\uFB1D-\uFB4F\uFB50-\uFDFB\uFE70-\uFEFC]/g;
+  const LTR_LETTERS = /[A-Za-z\u00C0-\u024F\u0370-\u04FF]/g;
+
+  // A prompt line often mixes the two scripts, so: a line that OPENS in Persian
+  // is Persian, otherwise whichever has more letters wins. A line with none
+  // follows the one above.
+  function lineDirection(line, carry) {
+    const rtl = (line.match(RTL_LETTERS) || []).length;
+    const ltr = (line.match(LTR_LETTERS) || []).length;
+    if (!rtl && !ltr) return carry;
+    if (!rtl) return 'ltr';
+    if (!ltr || line.search(RTL_LETTERS) < line.search(LTR_LETTERS)) return 'rtl';
+    return rtl > ltr ? 'rtl' : 'ltr';
+  }
+
+  // languages whose blocks are prose to a model rather than program code
+  const PROMPT_LANGS = ['', 'text', 'txt', 'prompt', 'plain', 'plaintext'];
+
+  const svg = (body, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') +
+    ' viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' + body + '</svg>';
+  const STROKE = ' fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  const ICON_WRAP = svg('<path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5"' + STROKE + '/>');
+  const ICON_EDIT = svg('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"' + STROKE + '/>');
+  const ICON_IMPROVE = svg('<path d="M4 20L14 10"' + STROKE + '/>' +
+    '<path d="M17 3l.9 2.1L20 6l-2.1.9L17 9l-.9-2.1L14 6l2.1-.9L17 3z" fill="currentColor"/>' +
+    '<path d="M12.5 7.5l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5.5-1.2z" fill="currentColor"/>');
+  const ICON_COPY = svg('<rect x="9" y="9" width="11" height="11" rx="2"' + STROKE + '/>' +
+    '<path d="M5 15V5a2 2 0 0 1 2-2h8"' + STROKE + '/>', 'md-code-copy-icon');
+  const ICON_CHECK = svg('<path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>', 'md-code-copy-check');
+
+  function codeBlockHtml(info, body, attrs, o) {
+    const lang = info.split(/\s+/)[0] || '';
+    const isPrompt = PROMPT_LANGS.indexOf(lang.toLowerCase()) !== -1;
+    let carry = o.dir;
+    const rows = body.map((raw) => {
+      carry = lineDirection(raw, carry);
+      const m = /^(\s*)((?:[-*+•]|\d{1,3}[.)]|[۰-۹]{1,3}[.)])\s+)?/.exec(raw);
+      const hang = Math.min(24, m[1].replace(/\t/g, '    ').length + (m[2] ? m[2].length : 0));
+      let html = esc(raw);
+      if (isPrompt && o.ph) html = markPlaceholders(html);
+      // <br> keeps a blank line its height, and keeps it in a hand-made copy
+      return '<span class="md-cl' + (raw.trim() ? '' : ' blank') + '" dir="' + carry + '"' +
+        (hang && raw.trim() ? ' style="--hang:' + hang + 'ch"' : '') + '>' + (html || '<br>') + '</span>';
+    }).join('');
+
+    const text = body.join('\n').trim();
+    const tokens = text ? Math.max(1, Math.ceil(text.length / 4)) : 0;
+    const btn = (cls, title, inner) => '<button class="md-code-btn ' + cls + '" type="button" title="' +
+      esc(title) + '" aria-label="' + esc(title) + '">' + inner + '</button>';
+    const copy = o.t('md.copy', 'Copy');
+    const head = '<div class="md-code-head" dir="' + o.uiDir + '">' +
+      '<span class="md-code-lang">' + esc(isPrompt ? o.t('md.prompt', 'Prompt') : lang) + '</span>' +
+      (tokens ? '<span class="md-code-meta">~' + tokens + ' ' + esc(o.t('count.tokens', 'tokens')) + '</span>' : '') +
+      '<span class="md-code-actions">' +
+      btn('md-code-wrap' + (o.wrap ? ' on' : ''), o.t('md.wrap', 'Wrap lines'), ICON_WRAP) +
+      btn('md-code-edit', o.t('md.edit', 'Edit'), ICON_EDIT) +
+      (o.ai ? btn('md-code-improve', o.t('md.improve', 'Improve this prompt'), ICON_IMPROVE) : '') +
+      btn('md-code-copy', copy, ICON_COPY + ICON_CHECK + '<span class="md-code-copy-label" data-done="' +
+        esc(o.t('md.copied', 'Copied')) + '">' + esc(copy) + '</span>') +
+      '</span></div>';
+
+    return '<div class="md-codeblock"' + attrs + '>' + head + '<pre><code>' + rows + '</code></pre></div>';
+  }
+
+  // ---- Table position ----------------------------------------------------
+  // Markdown has no way to say where a table sits, so it is a view preference:
+  // one button under each table moves it, and every table follows.
+  const TABLE_PLACES = {
+    full: { label: 'Full width', icon: '<path d="M3 6h18M3 12h18M3 18h18"/>' },
+    center: { label: 'Center', icon: '<path d="M7 6h10M4 12h16M7 18h10"/>' },
+    right: { label: 'Right', icon: '<path d="M9 6h12M13 12h8M9 18h12"/>' },
+    left: { label: 'Left', icon: '<path d="M3 6h12M3 12h8M3 18h12"/>' }
+  };
+
+  // opts.ai   — false leaves "Improve this prompt" out (the master AI switch)
+  // opts.ph   — false leaves fill-in blanks unmarked
+  // opts.wrap — the wrap-lines button's state
+  // opts.t(key, english) — the view's own words in the UI language; the preview
+  //             is skipped by the DOM translator because its text is the user's
+  // opts.uiDir, opts.dir — side of the block headers; side of a blank start
+  // opts.tableAlign — full | center | right | left
   function render(text, opts) {
-    const ai = !opts || opts.ai !== false;
+    const given = opts || {};
+    const o = {
+      ai: given.ai !== false,
+      ph: given.ph !== false,
+      wrap: given.wrap !== false,
+      t: given.t || ((_key, english) => english),
+      uiDir: given.uiDir === 'rtl' ? 'rtl' : 'ltr',
+      dir: given.dir === 'rtl' ? 'rtl' : 'ltr',
+      tableAlign: TABLE_PLACES[given.tableAlign] ? given.tableAlign : 'full'
+    };
     const lines = (text || '').split('\n');
     const out = [];
     const footnotes = { order: [], defs: {} };
-    const io = { footnotes };
+    const io = { footnotes, ph: o.ph };
     let i = 0;
     // Open list levels, outermost first: { type: 'ul'|'ol', indent: number }.
     // <li> elements are left unclosed on purpose — the HTML parser closes them
@@ -237,39 +353,20 @@
       const raw = lines[i];
 
       // fenced code block
-      if (/^\s*```/.test(raw)) {
+      const fence = openFence(raw);
+      if (fence) {
         closeList();
         const startLine = i;
-        const lang = raw.replace(/^\s*```/, '').trim();
         const buf = [];
+        const lead = new RegExp('^\\s{0,' + fence.indent + '}');
         i++;
-        while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(esc(lines[i])); i++; }
-        const endLine = Math.min(i, lines.length - 1); // index of the closing fence line
+        while (i < lines.length && !closesFence(lines[i], fence)) { buf.push(lines[i].replace(lead, '')); i++; }
+        const bodyEnd = i; // the closing fence, or past the last line when there is none
+        const endLine = Math.min(i, lines.length - 1);
         i++; // skip closing fence
-        out.push(
-          '<div class="md-codeblock" data-line="' + startLine + '" data-end-line="' + endLine + '">' +
-          (lang ? '<span class="md-code-lang">' + esc(lang) + '</span>' : '') +
-          '<button class="md-code-copy" type="button" title="Copy code" aria-label="Copy code">' +
-          '<svg class="md-code-copy-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
-          '<rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
-          '<path d="M5 15V5a2 2 0 0 1 2-2h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-          '</svg>' +
-          '<svg class="md-code-copy-check" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
-          '<path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-          '</svg>' +
-          '</button>' +
-          (ai
-            ? '<button class="md-code-improve" type="button" title="Improve this prompt" aria-label="Improve this prompt">' +
-              '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">' +
-              '<path d="M4 20L14 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' +
-              '<path d="M17 3l.9 2.1L20 6l-2.1.9L17 9l-.9-2.1L14 6l2.1-.9L17 3z" fill="currentColor"/>' +
-              '<path d="M12.5 7.5l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5.5-1.2z" fill="currentColor"/>' +
-              '</svg>' +
-              '</button>'
-            : '') +
-          '<pre><code>' + buf.join('\n') + '</code></pre>' +
-          '</div>'
-        );
+        out.push(codeBlockHtml(fence.info, buf, at(startLine, endLine) +
+          ' data-body-start="' + (startLine + 1) + '" data-body-end="' + bodyEnd + '"' +
+          ' data-indent="' + fence.indent + '"', o));
         continue;
       }
 
@@ -293,7 +390,7 @@
       }
 
       // ATX headings, now through h6
-      const h = raw.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+      const h = raw.match(/^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/);
       if (h) {
         closeList();
         const lv = h[1].length;
@@ -345,15 +442,19 @@
           // chrome, not document content — exportRenderPayload() strips it
           // (.md-table-ctlcell / -delcol / -addrow-row) before a note is
           // ever saved as HTML/PDF/PNG.
-          let html = '<table' + at(start, i - 1) + '><thead><tr>';
+          // the wrapper scrolls a table too wide for the column
+          let html = '<div class="md-table-wrap"><table class="md-tbl-' + o.tableAlign + '"' +
+            at(start, i - 1) + '><thead><tr>';
+          const title = (key, english) => ' title="' + esc(o.t(key, english)) + '"';
           head.forEach((c, n) => {
             html += '<th' + cls(n) + ' data-col="' + n + '">' +
               '<span class="md-table-celltext" contenteditable="true">' + inline(c.trim(), io) + '</span>' +
-              '<button type="button" class="md-table-delcol" data-col="' + n +
-              '" title="Remove column" tabindex="-1">×</button></th>';
+              '<button type="button" class="md-table-delcol" data-col="' + n + '"' +
+              title('table.delCol', 'Remove column') + ' tabindex="-1">×</button></th>';
           });
           html += '<th class="md-table-ctlcell">' +
-            '<button type="button" class="md-table-addcol" title="Add column" tabindex="-1">+</button></th>';
+            '<button type="button" class="md-table-addcol"' + title('table.addCol', 'Add column') +
+            ' tabindex="-1">+</button></th>';
           html += '</tr></thead><tbody>';
           body.forEach((row, r) => {
             html += '<tr data-row="' + r + '">';
@@ -363,13 +464,18 @@
                 inline((row[n] || '').trim(), io) + '</span></td>';
             }
             html += '<td class="md-table-ctlcell">' +
-              '<button type="button" class="md-table-delrow" data-row="' + r +
-              '" title="Remove row" tabindex="-1">×</button></td></tr>';
+              '<button type="button" class="md-table-delrow" data-row="' + r + '"' +
+              title('table.delRow', 'Remove row') + ' tabindex="-1">×</button></td></tr>';
           });
+          const place = TABLE_PLACES[o.tableAlign];
           html += '<tr class="md-table-addrow-row"><td class="md-table-ctlcell" colspan="' +
             (head.length + 1) + '">' +
-            '<button type="button" class="md-table-addrow" title="Add row" tabindex="-1">+ Row</button></td></tr>';
-          out.push(html + '</tbody></table>');
+            '<button type="button" class="md-table-addrow"' + title('table.addRow', 'Add row') +
+            ' tabindex="-1">' + esc(o.t('table.addRowShort', '+ Row')) + '</button>' +
+            '<button type="button" class="md-table-move"' + title('table.move', 'Move the table') +
+            ' tabindex="-1">' + svg(place.icon.replace(/\/>/g, STROKE + '/>')) +
+            '<span>' + esc(o.t('table.place.' + o.tableAlign, place.label)) + '</span></button></td></tr>';
+          out.push(html + '</tbody></table></div>');
           continue;
         }
       }
@@ -382,7 +488,7 @@
         openListLevel('ul', todo[1].length);
         const done = todo[2] === 'x';
         out.push('<li class="md-todo' + (done ? ' done' : '') + '"' + at(i) + '>' +
-          '<span class="md-todo-box">' + (done ? '☑' : '☐') + '</span> ' +
+          '<span class="md-todo-box' + (done ? ' on' : '') + '" aria-hidden="true"></span>' +
           inline(todo[3], io) + '</li>');
         i++;
         continue;
@@ -480,7 +586,7 @@
   function isBlockStart(lines, i, notFirst) {
     const raw = lines[i];
     if (!notFirst) return false;
-    if (/^\s*```/.test(raw)) return true;
+    if (openFence(raw)) return true;
     if (/^(#{1,6})\s+/.test(raw)) return true;
     if (/^\s*>\s?/.test(raw)) return true;
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(raw)) return true;
@@ -495,4 +601,6 @@
   }
 
   window.renderMarkdown = render;
+  // one line, for a table cell redrawn after it was edited
+  window.renderMarkdownInline = (text, opts) => inline(text, { ph: !opts || opts.ph !== false });
 })();

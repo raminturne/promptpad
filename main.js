@@ -2150,6 +2150,19 @@ if (!app.requestSingleInstanceLock()) {
     return 'data:' + mime + ';base64,' + fs.readFileSync(p).toString('base64');
   }
 
+  // The stylesheet's bundled Persian face, carried inside an exported file (it
+  // would otherwise point at a folder that file is not in). Left out when the
+  // note has no Persian at all.
+  function inlineFonts(css, wanted) {
+    return css.replace(/@font-face\s*\{[^}]*url\("fonts\/([\w.-]+)"\)[^}]*\}/g, (block, file) => {
+      if (!wanted) return '';
+      try {
+        const data = fs.readFileSync(path.join(__dirname, 'src', 'fonts', file)).toString('base64');
+        return block.replace('url("fonts/' + file + '")', 'url(data:font/woff2;base64,' + data + ')');
+      } catch { return ''; }
+    });
+  }
+
   // Render a payload from the renderer into a standalone HTML document. The
   // theme's custom properties travel with it, so the export looks like the
   // preview pane it came from rather than unstyled markup.
@@ -2157,6 +2170,7 @@ if (!app.requestSingleInstanceLock()) {
     let css = '';
     try { css = fs.readFileSync(path.join(__dirname, 'src', 'styles.css'), 'utf-8'); } catch {}
     let body = render.body || '';
+    css = inlineFonts(css, /[\u0600-\u06FF]/.test(body));
     if (inlineImages) {
       body = body.replace(/src="ppimg:\/\/([a-zA-Z0-9._-]+)"/g, (m, file) => {
         const uri = imageDataUri(file);
@@ -2180,16 +2194,15 @@ if (!app.requestSingleInstanceLock()) {
       'overflow:visible;padding:32px 36px;max-width:820px;margin:0 auto;}' +
       // Nothing may hide behind a scrollbar in an export — a PDF page and a
       // PNG have no way to scroll sideways. Code wraps instead of scrolling,
-      // tables lay themselves out, and the language tag moves above the block
-      // now that the copy button it shared the corner with is gone.
-      '.md-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;' +
-      'padding-top:12px;}' +
+      // tables lay themselves out, and a block's header stays put (its buttons
+      // were already taken out).
+      '.md-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible;}' +
       '.md-preview pre code{white-space:pre-wrap;overflow-wrap:anywhere;}' +
-      '.md-preview table{display:table;max-width:100%;overflow:visible;}' +
+      '.md-preview table{max-width:100%;}.md-table-wrap{overflow:visible;}' +
       // break-word, not anywhere: a cell only splits a word when the word
       // itself cannot fit, so columns keep their natural widths
       '.md-preview th,.md-preview td{overflow-wrap:break-word;}' +
-      '.md-code-lang{position:static;display:block;margin:0 0 4px 2px;}' +
+      '.md-code-head{position:static;}' +
       // keep blocks whole across PDF page breaks
       '@media print{.md-preview pre,.md-preview table,.md-preview blockquote,' +
       '.md-preview img,.md-preview .md-img{break-inside:avoid;}' +
